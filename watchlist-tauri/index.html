@@ -2636,7 +2636,7 @@ function currentListKey(){return {movie:'movieList',drama:'dramaList',variety:'v
 function currentList(){return state.db[currentListKey()];}
 /* 计数分母：全卷搜索时是三卷总数，平时是当前卷条数 */
 function scopeTotal(){return state.searchAll&&state.db?allItems().length:currentList().length;}
-function catNameOf(cat){return {movie:'电影',drama:'电视剧',variety:'综艺'}[cat]||'';}
+function catNameOf(cat){return {movie:'电影',drama:'剧集',variety:'综艺'}[cat]||'';}
 function catName(){return catNameOf(state.category);}
 function rollNo(cat){return {movie:'Ⅰ',drama:'Ⅱ',variety:'Ⅲ'}[cat||state.category];}
 /* 按 id 找条目：优先当前卷，找不到就回退到三卷里找。
@@ -2849,7 +2849,7 @@ function renderShell(){
         '<div class="search" id="searchRow">'+
         '<button class="s-pick" data-action="picker" title="按片名去豆瓣 / TMDB 查，一键填入">'+icon('search')+'查片录入</button>'+
         '<input id="searchInput" placeholder="搜片名 / 导演 / 题材 / 地区 / 观后感…" autocomplete="off" title="可写条件：y:2008 年份 · st:弃剧 状态 · sc:&gt;8 评分 · d:诺兰 导演 · a:主演 · t:题材 · r:地区；空格分开=同时满足"/>'+
-        '<button class="s-scope'+(state.searchAll?' on':'')+'" id="sScope" data-action="toggleScope" title="开启后一次搜索电影 / 电视剧 / 综艺三卷" aria-pressed="'+state.searchAll+'">全卷</button>'+
+        '<button class="s-scope'+(state.searchAll?' on':'')+'" id="sScope" data-action="toggleScope" title="开启后一次搜索电影 / 剧集 / 综艺三卷" aria-pressed="'+state.searchAll+'">全卷</button>'+
         '<button class="s-clear" id="sClear" data-action="clearSearch" title="清除搜索" hidden>×</button>'+
         '<span class="s-count" id="sCount"></span>'+
         '<span class="s-year-wrap" id="yearWrap">'+yearInnerHtml()+'</span>'+
@@ -2868,7 +2868,7 @@ function renderShell(){
         '</span></div>'+
         '<div class="guide-bar" id="guideBar" role="note" aria-label="首次使用导览">'+
           '<b>初次使用？</b><span>试试这三处：</span>'+
-          '<button type="button" class="btn tiny" data-action="guideVol" title="切到电视剧卷，看看三卷怎么分">三卷清单</button>'+
+          '<button type="button" class="btn tiny" data-action="guideVol" title="切到剧集卷，看看三卷怎么分">三卷清单</button>'+
           '<button type="button" class="btn tiny" data-action="guideDetail" title="打开一部示例片子的放映卡">放映卡</button>'+
           '<button type="button" class="btn tiny" data-action="guideStats" title="打开数据统计看板">统计看板</button>'+
           '<button type="button" class="btn tiny" data-action="guideRandom" title="从清单里随机挑一部">随机选片</button>'+
@@ -3005,7 +3005,7 @@ function renderSidebar(){
       '</button>'+
       '<div class="f-body"><div class="f-chips">'+chips(arr,type)+'</div></div>'+
     '</div>';
-  const cats=[['movie','电影'],['drama','电视剧'],['variety','综艺']];
+  const cats=[['movie','电影'],['drama','剧集'],['variety','综艺']];
   const counts={movie:state.db.movieList.length,drama:state.db.dramaList.length,variety:state.db.varietyList.length};
   const total=counts.movie+counts.drama+counts.variety;
   /* 状态分段：计数按当前卷全量算，不受状态筛选本身影响，否则点进去数字会跳 */
@@ -3556,10 +3556,10 @@ function trashHtml(){
    两者都不可用时，用「粘贴解析」——零配置、可离线。
    注：这里只抓客观元数据，评分不在抓取范围内——那一栏留给你的评分。评级数据由你自己打。
    ============================================================ */
-const CAT_ZH={movie:'电影',drama:'电视剧',variety:'综艺'};
+const CAT_ZH={movie:'电影',drama:'剧集',variety:'综艺'};
 const LIST_KEY={movie:'movieList',drama:'dramaList',variety:'varietyList'};
 const LIST_TO_CAT={movieList:'movie',dramaList:'drama',varietyList:'variety'};
-const CATS=[['movie','电影'],['drama','电视剧'],['variety','综艺']];
+const CATS=[['movie','电影'],['drama','剧集'],['variety','综艺']];
 /* api.themoviedb.org 在国内网络下常被拦（实测直接超时）；
    api.tmdb.org 是同一套 API 的官方备用域名，实测可达，故用后者。
    两者路径、参数、返回结构完全一致，只是入口域名不同。 */
@@ -4638,7 +4638,7 @@ function closeMoveMenu(){
   state.moveOpen=false;
 }
 /* 档案编号：类型前缀 - 观看日期 - 当日序号
-   电影 MOV / 电视剧 TV / 综艺 VAR；日期取「观看日期」；序号是当天第几部。
+   电影 MOV / 剧集 TV / 综艺 VAR；日期取「观看日期」；序号是当天第几部。
    同一天看几部时按加入顺序排 01、02、03——列表里新条目插在最前，
    所以同组内越靠后加入越早，序号用「组内总数 − 位置」。 */
 const ARC_PREFIX={movie:'MOV',drama:'TV',variety:'VAR'};
@@ -5318,7 +5318,7 @@ function doAction(a,btn){
       state.searchAll=!state.searchAll;
       syncScopeBtn();
       renderTable();renderStats();paintEdge();
-      setStatus(state.searchAll?'全卷搜索已开启：一次搜遍电影 / 电视剧 / 综艺':'全卷搜索已关闭：只搜当前卷');
+      setStatus(state.searchAll?'全卷搜索已开启：一次搜遍电影 / 剧集 / 综艺':'全卷搜索已关闭：只搜当前卷');
       break;
     }
     case 'clear': clearCurrent(); break;
@@ -6186,7 +6186,7 @@ function openImportFile(){ // 确认后才打开系统选文件窗口
    ============================================================ */
 const XL_SHEETS=[
   {key:'movieList',name:'电影',labels:{duration:'片长',releaseDate:'上映时间',watchDate:'观影时间'}},
-  {key:'dramaList',name:'电视剧',labels:{duration:'集数',releaseDate:'上映时间',watchDate:'观看时间'}},
+  {key:'dramaList',name:'剧集',labels:{duration:'集数',releaseDate:'上映时间',watchDate:'观看时间'}},
   {key:'varietyList',name:'综艺',labels:{duration:'集数',releaseDate:'首播时间',watchDate:'观看时间'}}
 ];
 /* [字段, 表头兜底, 列宽px, 单元格样式索引] —— 列宽顺序与 renderTable 完全一致 */
@@ -6567,7 +6567,7 @@ async function exportXlsx(){
         ['总条目',all.length,'三卷合计'],['已评分',rated.length,'我的评分 > 0'],
         ['平均分',Number(avg.toFixed(2)),'只算已评分条目'],
         ['想看',cnt('wish'),''],['在看',cnt('watching'),''],['看过',cnt('watched'),''],['弃剧',cnt('dropped'),''],
-        ['电影',state.db.movieList.length,''],['电视剧',state.db.dramaList.length,''],['综艺',state.db.varietyList.length,''],
+        ['电影',state.db.movieList.length,''],['剧集',state.db.dramaList.length,''],['综艺',state.db.varietyList.length,''],
         ['回收站',trashList().length,''],['导出模式','可读精简版','不含封面图、不含密钥']];
       const tagMap={};
       all.forEach(it=>(it.tags||[]).forEach(t=>tagMap[t]=(tagMap[t]||0)+1));
@@ -7489,7 +7489,7 @@ function infoHtml(){
        ['怎么换灯箱 / 暗房？','顶栏「暗房 / 灯箱」按钮切换，选择记在本机。']]
       .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('');
   }else{
-    body='<p class="x-note">一款本地优先、免安装的桌面观影记录工具。电影 / 电视剧 / 综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。</p>'+
+    body='<p class="x-note">一款本地优先、免安装的桌面观影记录工具。电影 / 剧集 / 综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。</p>'+
       [['软件版本',APP_VERSION],['数据版本','v'+SCHEMA_VERSION],
        ['数据位置','本文件夹 · 观影清单.json / covers/ / backups/'],
        ['密钥位置','settings.json（与清单分离，备份与导出都不含）'],
@@ -8960,13 +8960,13 @@ function dashTicketInfo(key,D){
 function dashOpenPerson(name){
   name=String(name||'').trim();if(!name)return;
   const hits=allItems().filter(it=>splitNames(it.director).indexOf(name)>=0||splitNames(it.cast).indexOf(name)>=0);
-  const vol=it=>state.db.dramaList.indexOf(it)>=0?'电视剧':state.db.varietyList.indexOf(it)>=0?'综艺':'电影';
-  const cnt={电影:0,电视剧:0,综艺:0};
+  const vol=it=>state.db.dramaList.indexOf(it)>=0?'剧集':state.db.varietyList.indexOf(it)>=0?'综艺':'电影';
+  const cnt={电影:0,剧集:0,综艺:0};
   let rated=0,sum=0;
   hits.forEach(it=>{cnt[vol(it)]++;const s=stNum(it.recommend);if(s>0){rated++;sum+=s;}});
   const avg=rated?(sum/rated).toFixed(1):'—';
   state.dashModal={kind:'person',title:name,
-    note:'作品 '+hits.length+' 部 · 有分 '+rated+' 部 / 均分 '+avg+' · 电影 '+cnt['电影']+' / 电视剧 '+cnt['电视剧']+' / 综艺 '+cnt['综艺'],
+    note:'作品 '+hits.length+' 部 · 有分 '+rated+' 部 / 均分 '+avg+' · 电影 '+cnt['电影']+' / 剧集 '+cnt['剧集']+' / 综艺 '+cnt['综艺'],
     items:hits.slice().sort((a,b)=>stNum(b.recommend)-stNum(a.recommend)).map(it=>({
       id:it.id,t:it.name||'未命名',sub:(String(it.releaseDate||'').slice(0,4)||'—')+' · '+vol(it)+
         ' · '+(splitNames(it.director).indexOf(name)>=0?'导演':'主演'),score:stNum(it.recommend)
@@ -9247,7 +9247,7 @@ doAction=function(a,btn){
       if(state.statsPage){state.statsPage=false;state.view='table';applyPageMode();}
       if(state.category!==target)switchCat(target);
       doAction('guideClose');
-      setStatus('这里是'+catName()+'卷 · 左侧可切换电影 / 电视剧 / 综艺');
+      setStatus('这里是'+catName()+'卷 · 左侧可切换电影 / 剧集 / 综艺');
       return;
     }
     case 'guideDetail': {

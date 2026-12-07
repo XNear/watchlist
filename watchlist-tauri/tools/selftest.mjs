@@ -233,7 +233,7 @@ state.db={movieList:[normalizeItem({id:'a',name:'肖申克的救赎',releaseDate
           dramaList:[normalizeItem({id:'c',name:'肖 申克的救赎 ',releaseDate:'2020',status:'watching'})],
           varietyList:[]};
 eq('查重命中含空格异写的同名',findNameDups('肖申克的救赎','a').length,1);
-eq('查重跨卷命中并带卷名',findNameDups('肖申克的救赎','a')[0].cat,'电视剧');
+eq('查重跨卷命中并带卷名',findNameDups('肖申克的救赎','a')[0].cat,'剧集');
 eq('查重排除自身',findNameDups('肖申克的救赎','a').some(x=>x.name==='肖申克的救赎'&&x.year==='1994'),false);
 eq('查重不命中不同片名',findNameDups('黑客帝国','a').length,0);
 eq('查重空片名返回空',findNameDups('   ','a').length,0);

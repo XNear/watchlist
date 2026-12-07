@@ -82,7 +82,7 @@ function tidy(t) {
 }
 
 const db = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-const buckets = [['电影', 'movieList'], ['电视剧', 'dramaList'], ['综艺', 'varietyList']];
+const buckets = [['电影', 'movieList'], ['剧集', 'dramaList'], ['综艺', 'varietyList']];
 
 const todo = [];
 for (const [label, key] of buckets) {

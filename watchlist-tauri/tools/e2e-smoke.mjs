@@ -581,6 +581,85 @@ setTimeout(async function(){
         state.rowCursor=-1;
       }
     }
+    /* ---- 阶段二：热门发现（联网确认）+ 人物作品集 ---- */
+    {
+      const realFetch=window.fetch;
+      let fetchHits=0;
+      window.fetch=async function(){
+        fetchHits++;
+        return {status:200,ok:true,json:async()=>({results:[
+          {id:1,title:'__发现探针片__',original_title:'Probe',release_date:'2024-01-02',vote_average:8.3,overview:'一段简介'},
+          {id:2,title:'__发现探针片二__',release_date:'2023-05-06',vote_average:7.1,overview:''}
+        ]})};
+      };
+      const oldKey=dbSettings().tmdb;
+      try{
+        dbSettings().tmdb='';
+        __e2e_click('[data-action="tools"]');
+        ok('工具箱含热门发现入口',!!q('.tool-item[data-action="discover"]'));
+        __e2e_click('.tool-item[data-action="discover"]');
+        ok('发现页未确认前零请求且无结果',state.discover.open&&!state.discover.confirmed&&
+          fetchHits===0&&state.discover.items.length===0);
+        ok('无密钥时引导去设置而非发请求',!!q('[data-action="discoverSettings"]')&&
+          !q('[data-action="discoverConfirm"]')&&fetchHits===0);
+        __e2e_click('[data-action="discoverCancel"]');
+        dbSettings().tmdb='e2e-key';
+        __e2e_click('.tool-item[data-action="discover"]');
+        ok('有密钥显示联网确认按钮',!!q('[data-action="discoverConfirm"]'));
+        ok('确认文案写明不上传本地清单',
+          (q('.card--plain')?q('.card--plain').textContent:'').indexOf('不上传本地清单')>=0);
+        __e2e_click('[data-action="discoverCancel"]');
+        ok('取消后仍未发请求',!state.discover.open&&fetchHits===0);
+        __e2e_click('.tool-item[data-action="discover"]');
+        __e2e_click('[data-action="discoverConfirm"]');
+        await new Promise(r=>setTimeout(r,100));
+        ok('确认联网后才发请求并拿到结果',fetchHits===1&&state.discover.items.length===2,'hits='+fetchHits);
+        ok('热门结果逐条渲染加入按钮',qa('[data-action="discoverAdd"]').length===2);
+        const n0=state.db.movieList.length;
+        __e2e_click('[data-action="discoverAdd"]');
+        ok('加入清单写入电影卷',state.db.movieList.length===n0+1&&
+          state.db.movieList[0].name==='__发现探针片__');
+        ok('不写 TMDB 网络海报地址',!state.db.movieList[0].cover||
+          String(state.db.movieList[0].cover).indexOf('http')<0);
+        __e2e_key('z',{ctrlKey:true});
+        ok('发现页加入可撤销',state.db.movieList.length===n0);
+        __e2e_key('Escape');
+        ok('Esc 关闭发现页回工具箱',!state.discover.open&&state.toolsOpen);
+        __e2e_key('Escape');
+        /* 人物作品集：放映卡作品信息入口 */
+        const withDir=state.db.movieList.find(x=>String(x.director||'').trim());
+        if(withDir){
+          state.detailItem=withDir;renderModals();
+          const dLink=q('.card--detail .person-link[data-action="dashOpenPerson"]');
+          ok('放映卡导演名有作品集入口',!!dLink);
+          if(dLink){
+            const pname=dLink.dataset.person;
+            dLink.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+            ok('放映卡点人名进作品集而非字段编辑',!!q('.card--dash-ticket[aria-label="人物作品集"]')&&
+              !q('.card--detail .editing'));
+            ok('作品集条数与全库姓名扫描一致',state.dashModal&&state.dashModal.items.length===allItems().filter(it=>
+              String(it.director||'').split(/[、,，;；/]/).map(s=>s.trim()).indexOf(pname)>=0||
+              String(it.cast||'').split(/[、,，;；/]/).map(s=>s.trim()).indexOf(pname)>=0).length);
+            ok('作品集条目可点开放映卡',!!q('.dash-tk-list li[data-action="dashOpenDetail"]'));
+            if(state.dashModal.items.length){
+              __e2e_click('.dash-tk-list li[data-action="dashOpenDetail"]');
+              ok('点作品集条目进入放映卡',!!q('.card--detail'));
+              __e2e_key('Escape');
+              if(state.dashModal)__e2e_key('Escape');
+            }else __e2e_key('Escape');
+            ok('关掉作品集回到放映卡',!state.dashModal&&!!state.detailItem);
+          }
+          state.detailItem=null;renderModals();
+        }
+      }finally{
+        window.fetch=realFetch;
+        dbSettings().tmdb=oldKey;
+        state.discover.open=false;state.dashModal=null;state.detailItem=null;
+        ['toolsOpen','infoOpen','presetsOpen','dupsOpen','reviewOpen','calendarOpen','statsPage']
+          .forEach(k=>{state[k]=false;});
+        renderModals();
+      }
+    }
     /* ---- 文本字段长度上限 ---- */
     const longItem=normalizeItem({id:'len-1',name:'N'.repeat(500),director:'D'.repeat(500),
       cast:'C'.repeat(1000),review:'R'.repeat(30000),comment:'M'.repeat(20000),synopsis:'S'.repeat(30000)});

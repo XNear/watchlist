@@ -692,6 +692,13 @@ textarea.cell-input{resize:vertical;min-height:44px;font-family:var(--serif);lin
 .dash-tk-list li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--rule-soft);font-size:13px;color:var(--ink-2);}
 .dash-tk-list li:last-child{border-bottom:0;}
 .dash-tk-list em{font-style:normal;font-family:var(--mono);color:var(--mark);}
+/* 人物链接：放映卡作品信息与统计排行的名字，点开本地作品集 */
+.person-link{color:var(--mark);cursor:pointer;border-bottom:1px dashed transparent;}
+.person-link:hover{border-bottom-color:currentColor;}
+.dash-tk-list li.pk-open{cursor:pointer;border-radius:6px;}
+.dash-tk-list li.pk-open:hover{background:var(--rule-soft);}
+.dash-tk-list li.pk-open .pk-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dash-tk-list .pk-sub{font-family:var(--mono);color:var(--ink-3);font-size:11px;}
 .dash-tk-note{margin:14px 0 0;font-size:12px;color:var(--ink-2);}
 .dash-tk-empty{margin:0;font-size:12px;color:var(--ink-3);}
 .dash-tk-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 24px 18px;border-top:1px solid var(--rule);background:var(--sheet-2);}
@@ -2602,8 +2609,10 @@ const state={
   filter:{minScore:0,region:[],tags:[],yearStart:'',yearEnd:'',status:''},
   search:'', searchAll:false, sortBy:'time', sortDir:'desc', yearPop:false, yearMode:(LS.get('watchlist-yearmode')==='watch'?'watch':'release'), view:(function(){const v=LS.get('watchlist-view');return v==='table'?'table':'poster';})(), fsSupported:false, fileHandle:null, pendingHandle:null, fileName:null,
   detailItem:null, tagOpen:false, importOpen:false, statusMsg:'', moveOpen:false, statusUndo:null, confirmDel:null, confirmName:null, dupReturn:null,
-  /* 统计页数据钻取：统一走弹窗，不在卡片里就地展开票据 */
+  /* 统计页数据钻取：统一走弹窗，不在卡片里就地展开票据（kind:'person' 为人物作品集） */
   dashModal:null,
+  /* 热门发现：联网前必须弹确认，未确认前 items 恒为空、不发任何请求 */
+  discover:{open:false,confirmed:false,busy:false,media:'movie',items:[],msg:''},
   selMode:false, sel:[],
   /* R02 导入预览 / R04 回收站 / R06 中文输入法组合态 */
   importPreview:null, trashOpen:false, trashArmed:'', composing:false,
@@ -4884,10 +4893,17 @@ function renderModals(){
       [l.duration,'duration',it.duration],[l.releaseDate,'releaseDate',it.releaseDate],
       [l.watchDate,'watchDate',it.watchDate]
     ];
-    const factDl=a=>'<dl class="facts">'+a.map(f=>
-      '<div class="fact"><dt>'+f[0]+'</dt><dd class="fact-val'+(f[2]?'':' is-empty')+
-      '" data-pf="'+f[1]+'" data-id="'+esc(it.id)+'" title="点一下改'+f[0]+'">'+
-      esc(f[2]||'—')+'</dd></div>').join('')+'</dl>';
+    const factDl=a=>'<dl class="facts">'+a.map(f=>{
+      /* 导演/主演的名字可点开本地作品集；其余字段仍是点一下就地编辑 */
+      /* splitNames 在 IIFE 内，这里就地按同一套分隔符拆，避免跨作用域引用 */
+      const val=(f[1]==='director'||f[1]==='cast')&&f[2]
+        ?String(f[2]).split(/[、,，;；/]/).map(n=>n.trim()).filter(Boolean)
+          .map(n=>'<span class="person-link" data-action="dashOpenPerson" data-person="'+esc(n)+'">'+esc(n)+'</span>').join('、')
+        :esc(f[2]||'—');
+      return '<div class="fact"><dt>'+f[0]+'</dt><dd class="fact-val'+(f[2]?'':' is-empty')+
+        '" data-pf="'+f[1]+'" data-id="'+esc(it.id)+'" title="点一下改'+f[0]+'">'+
+        val+'</dd></div>';
+    }).join('')+'</dl>';
     const halfFacts=Math.ceil(facts.length/2);
     const factsHtml='<section class="note note-facts"><h3>作品信息</h3><div class="facts2">'+
       factDl(facts.slice(0,halfFacts))+factDl(facts.slice(halfFacts))+'</div></section>';
@@ -5004,18 +5020,34 @@ function renderModals(){
   }
   if(state.dashModal){
     const d=state.dashModal;
-    const list=(d.items&&d.items.length)
-      ?'<ul class="dash-tk-list">'+d.items.map(m=>'<li><span>'+esc(m.t)+'</span><em>'+Number(m.score).toFixed(1)+'</em></li>').join('')+'</ul>'
-      :'<p class="dash-tk-empty">该子集没有可列出的条目。</p>';
-    html+='<div class="mask dash-tk-mask"><article class="card card--dash-ticket" role="dialog" aria-modal="true" aria-label="统计数据详情">'+
-      '<div class="dash-tk-head"><div><div class="dash-tk-kicker">STATISTICS · 子集详情</div>'+
-      '<h2 class="dash-tk-title">'+esc(d.title)+'</h2></div>'+
-      '<button type="button" class="icon-btn" data-action="dashCloseTicket" aria-label="关闭">'+icon('x')+'</button></div>'+
-      '<div class="dash-tk-body"><p class="dash-tk-meta">/ 全集 '+(d.total||0)+' 部</p>'+list+
-      '<p class="dash-tk-note">'+esc(d.note)+'</p></div>'+
-      '<div class="dash-tk-foot"><button type="button" class="dash-tk-btn" data-action="dashCopySummary">复制摘要</button>'+
-      '<button type="button" class="dash-tk-btn primary" data-action="dashCloseTicket">关闭</button></div>'+
-    '</article></div>';
+    if(d.kind==='person'){
+      const list=(d.items&&d.items.length)
+        ?'<ul class="dash-tk-list">'+d.items.map(m=>'<li class="pk-open" data-action="dashOpenDetail" data-id="'+esc(m.id)+
+          '" role="button" tabindex="0" title="打开这张放映卡"><span class="pk-name">'+esc(m.t)+'</span>'+
+          '<span class="pk-sub">'+esc(m.sub)+'</span><em>'+Number(m.score).toFixed(1)+'</em></li>').join('')+'</ul>'
+        :'<p class="dash-tk-empty">该子集没有可列出的条目。</p>';
+      html+='<div class="mask dash-tk-mask"><article class="card card--dash-ticket" role="dialog" aria-modal="true" aria-label="人物作品集">'+
+        '<div class="dash-tk-head"><div><div class="dash-tk-kicker">PEOPLE · 本地作品集</div>'+
+        '<h2 class="dash-tk-title">'+esc(d.title)+'</h2></div>'+
+        '<button type="button" class="icon-btn" data-action="dashCloseTicket" aria-label="关闭">'+icon('x')+'</button></div>'+
+        '<div class="dash-tk-body"><p class="dash-tk-meta">/ '+esc(d.note)+'</p>'+list+
+        '<p class="dash-tk-note">按姓名匹配本地清单；同名人物可能合并，数据全在本机。</p></div>'+
+        '<div class="dash-tk-foot"><button type="button" class="dash-tk-btn primary" data-action="dashCloseTicket">关闭</button></div>'+
+      '</article></div>';
+    }else{
+      const list=(d.items&&d.items.length)
+        ?'<ul class="dash-tk-list">'+d.items.map(m=>'<li><span>'+esc(m.t)+'</span><em>'+Number(m.score).toFixed(1)+'</em></li>').join('')+'</ul>'
+        :'<p class="dash-tk-empty">该子集没有可列出的条目。</p>';
+      html+='<div class="mask dash-tk-mask"><article class="card card--dash-ticket" role="dialog" aria-modal="true" aria-label="统计数据详情">'+
+        '<div class="dash-tk-head"><div><div class="dash-tk-kicker">STATISTICS · 子集详情</div>'+
+        '<h2 class="dash-tk-title">'+esc(d.title)+'</h2></div>'+
+        '<button type="button" class="icon-btn" data-action="dashCloseTicket" aria-label="关闭">'+icon('x')+'</button></div>'+
+        '<div class="dash-tk-body"><p class="dash-tk-meta">/ 全集 '+(d.total||0)+' 部</p>'+list+
+        '<p class="dash-tk-note">'+esc(d.note)+'</p></div>'+
+        '<div class="dash-tk-foot"><button type="button" class="dash-tk-btn" data-action="dashCopySummary">复制摘要</button>'+
+        '<button type="button" class="dash-tk-btn primary" data-action="dashCloseTicket">关闭</button></div>'+
+      '</article></div>';
+    }
   }
   if(state.picker.open)html+=pickerHtml();
   if(state.paste.open)html+=pasteHtml();
@@ -5091,7 +5123,7 @@ function onClick(e){
     const act=btn.dataset.action;
     const dlg=btn.closest('[role="dialog"]');
     const dlgLabel=dlg?dlg.getAttribute('aria-label'):'';
-    const TOOL_DLG=/^(筛选预设|重复条目|历史版本|回收站|年度报告|随机选片|观看日历|封面维护|诊断信息|数据自检|导出 Excel|导入 CSV|同步冲突|关于|设置|使用帮助)/;
+    const TOOL_DLG=/^(筛选预设|重复条目|历史版本|回收站|年度报告|随机选片|热门发现|观看日历|封面维护|诊断信息|数据自检|导出 Excel|导入 CSV|同步冲突|关于|设置|使用帮助)/;
     if((act==='closeTools'||act==='backupClose'||act==='trashClose')&&TOOL_DLG.test(dlgLabel)){
       backToTools();return;
     }
@@ -5153,6 +5185,7 @@ function onDocKey(e){
   else if(state.confirmDel){ state.confirmDel=null; renderModals(); }
   else if(state.backupOpen){ closeBackups(); }
   else if(state.dashModal){ state.dashModal=null; renderModals(); }
+  else if(state.discover.open){ state.discover.open=false; backToTools(); }
   else if(state.detailItem||state.tagOpen||state.importOpen){ closeModal(); }
   else if(state.trashOpen){ state.trashOpen=false; renderModals(); return; }
   else if(state.importPreview){ state.importPreview=null; renderModals(); return; }
@@ -5822,7 +5855,7 @@ function closeBackups(){
 function backToTools(){
   ['toolsOpen','presetsOpen','dupsOpen','reviewOpen','calendarOpen','maintenanceOpen',
    'diagOpen','checkOpen','infoOpen','exportPick','backupOpen','trashOpen'].forEach(k=>{state[k]=false;});
-  state.csvPreview=null;state.conflict=null;state.randomPick=null;
+  state.csvPreview=null;state.conflict=null;state.randomPick=null;state.discover.open=false;
   state.orphanArmed=false;state.backupArmed='';state.trashArmed='';
   state.toolsOpen=true;
   renderModals();
@@ -6999,7 +7032,8 @@ function anyModal(){
   return !!(state.dashModal||state.detailItem||state.tagOpen||state.importOpen||state.importPreview||
     state.trashOpen||state.backupOpen||state.confirmDel||state.confirmName||state.picker.open||state.writer.open||
     state.toolsOpen||state.presetsOpen||state.dupsOpen||state.reviewOpen||state.calendarOpen||
-    state.maintenanceOpen||state.diagOpen||state.checkOpen||state.infoOpen||state.conflict||state.csvPreview||state.exportPick);
+    state.maintenanceOpen||state.diagOpen||state.checkOpen||state.infoOpen||state.conflict||state.csvPreview||state.exportPick||
+    state.discover.open);
 }
 function syncModalFocus(){
   const masks=document.querySelectorAll('#modals .mask');
@@ -7341,6 +7375,7 @@ function toolsHtml(){
     ['trash','回收站'+(trashN?' · '+trashN+' 项':''),'恢复误删的条目，可彻底清除'],
     ['review','年度报告','按观看日期回看这一年，可出长图 / 打印'],
     ['randomPick','随机选片','从「想看」里抽一部'],
+    ['discover','热门发现','联网看本周热门影讯，须你确认后才会请求'],
     ['calendar','观看日历','全年热力图，点某天看当天看了什么'],
     ['maintain','封面维护','网络封面转存本地 · 清理孤儿图'],
     ['csvImport','导入 CSV','豆瓣 / IMDb / Letterboxd 导出文件'],
@@ -7361,6 +7396,75 @@ function toolsHtml(){
     '备份 / 导出 / 诊断包都不含密钥。</p>','');
 }
 
+/* ---------- 热门发现：TMDB 本周热门。未点「确认联网」前不发任何请求 ---------- */
+function discoverHtml(){
+  const d=state.discover,s=dbSettings();
+  let body='';
+  if(!d.confirmed){
+    body='<p class="x-note">热门榜来自 TMDB 公开接口，只读取公开影讯：不上传本地清单、不写库。'+
+      '点「确认联网」才会发出请求，取消或关闭都不会联网。</p>'+
+      '<div class="st-toolbar">'+
+        '<button class="st-tab'+(d.media==='movie'?' on':'')+'" data-action="discoverMedia" data-media="movie">本周热门电影</button>'+
+        '<button class="st-tab'+(d.media==='tv'?' on':'')+'" data-action="discoverMedia" data-media="tv">本周热门剧集</button>'+
+      '</div>';
+    body+=s.tmdb
+      ?'<div class="confirm-acts"><button class="confirm-cancel" data-action="discoverCancel">取消</button>'+
+         '<button class="confirm-del" data-action="discoverConfirm">确认联网</button></div>'
+      :'<p class="x-note">还没填 TMDB 密钥。密钥只存在本机的 settings.json，不进备份与导出。</p>'+
+         '<div class="confirm-acts"><button class="confirm-cancel" data-action="discoverCancel">返回工具箱</button>'+
+         '<button class="confirm-del" data-action="discoverSettings">去设置</button></div>';
+  }else{
+    body='<div class="st-toolbar">'+
+      '<button class="st-tab'+(d.media==='movie'?' on':'')+'" data-action="discoverMedia" data-media="movie">电影</button>'+
+      '<button class="st-tab'+(d.media==='tv'?' on':'')+'" data-action="discoverMedia" data-media="tv">剧集</button>'+
+      '<button class="btn" data-action="discoverRefresh"'+(d.busy?' disabled':'')+'>重新获取</button></div>'+
+      (d.msg?'<p class="x-note">'+esc(d.msg)+'</p>':'')+
+      (d.items.length?'<div class="disc-list">'+d.items.map((m,i)=>
+        '<div class="x-row"><div><b>'+esc(m.name)+'</b>'+
+        '<small>'+esc(m.year||'—')+' · 大众分 '+(m.vote||0).toFixed(1)+'</small>'+
+        (m.overview?'<small>'+esc(m.overview.slice(0,90))+(m.overview.length>90?'…':'')+'</small>':'')+
+        '</div><button class="btn'+(m.added?'':' primary')+'" data-action="discoverAdd" data-i="'+i+'"'+
+        (m.added?' disabled':'')+'>'+(m.added?'已加入':'加入清单')+'</button></div>').join('')+'</div>':'');
+  }
+  return panel('热门发现',body,'');
+}
+async function discoverLoad(){
+  const d=state.discover,s=dbSettings();
+  if(!s.tmdb){d.msg='还没填 TMDB 密钥，未发送任何请求。';renderModals();return;}
+  d.confirmed=true;d.busy=true;d.msg='正在向 TMDB 获取本周热门…';renderModals();
+  try{
+    const u=TMDB+'/trending/'+d.media+'/week?api_key='+encodeURIComponent(s.tmdb)+'&language=zh-CN';
+    const j=await jget(u);
+    d.items=(Array.isArray(j.results)?j.results:[]).slice(0,12).map(r=>({
+      name:r.title||r.name||'',originalName:r.original_title||r.original_name||'',
+      year:String(r.release_date||r.first_air_date||'').slice(0,4),
+      vote:Number(r.vote_average)||0,overview:String(r.overview||''),media:d.media,added:false
+    })).filter(m=>m.name);
+    d.msg=d.items.length?'':'TMDB 返回空列表。';
+  }catch(e){ d.items=[];d.msg='获取失败：'+(e.message||e); }
+  d.busy=false;renderModals();
+}
+function discoverAdd(i){
+  const d=state.discover,m=d.items[i];if(!m||m.added)return;
+  /* 只记文字信息；不把 TMDB 的网络海报地址写进清单（R11） */
+  const item=normalizeItem({name:m.name,originalName:m.originalName,releaseDate:m.year,
+    comment:m.overview?String(m.overview).slice(0,300):'',synopsis:m.overview||''});
+  const key=m.media==='tv'?'dramaList':'movieList';
+  const doWrite=()=>{
+    cmdRun('热门发现加入「'+item.name+'」',()=>{state.db[key].unshift(item);});
+    m.added=true;state.category=LIST_TO_CAT[key];
+    renderAll();setStatus('已加入「'+item.name+'」到'+(CAT_ZH[m.media==='tv'?'drama':'movie']||'当前')+'卷');
+  };
+  const dups=findNameDups(item.name);
+  if(dups.length){
+    state.confirmName={name:item.name,exceptId:null,dups:dups,onYes:doWrite,
+      kicker:'重复片名 · 热门发现',
+      desc:'清单里已有同名条目，再加入会造成重复。同名翻拍确实需要保留——确认仍要加入吗？',
+      yesText:'仍然加入',cancelMsg:'已取消，未加入「'+item.name+'」'};
+    renderModals();return;
+  }
+  doWrite();
+}
 /* ---------- 关于 / 设置 / 使用帮助：工具箱三个子视图，共用一个状态位 ---------- */
 const APP_VERSION='V2.0.6';
 function infoHtml(){
@@ -7908,6 +8012,8 @@ renderModals=function(){
   _renderModals();
   const m=document.getElementById('modals');if(!m)return;
   let extra='';
+  /* 发现页在 IIFE 内定义，只能由本包装版追加；原版 renderModals 在 IIFE 外够不着 */
+  if(state.discover.open)extra+=discoverHtml();
   if(state.toolsOpen)extra+=toolsHtml();
   if(state.presetsOpen)extra+=presetsHtml();
   if(state.dupsOpen)extra+=dupsHtml();
@@ -8850,6 +8956,25 @@ function dashTicketInfo(key,D){
     return {title:'子集 · '+label,items:top,note:'该时点记录（详见折线数值）。'};}
   return null;
 }
+/* 人物作品集：只按姓名扫本地三卷，不接 TMDB person API、不新增数据字段 */
+function dashOpenPerson(name){
+  name=String(name||'').trim();if(!name)return;
+  const hits=allItems().filter(it=>splitNames(it.director).indexOf(name)>=0||splitNames(it.cast).indexOf(name)>=0);
+  const vol=it=>state.db.dramaList.indexOf(it)>=0?'电视剧':state.db.varietyList.indexOf(it)>=0?'综艺':'电影';
+  const cnt={电影:0,电视剧:0,综艺:0};
+  let rated=0,sum=0;
+  hits.forEach(it=>{cnt[vol(it)]++;const s=stNum(it.recommend);if(s>0){rated++;sum+=s;}});
+  const avg=rated?(sum/rated).toFixed(1):'—';
+  state.dashModal={kind:'person',title:name,
+    note:'作品 '+hits.length+' 部 · 有分 '+rated+' 部 / 均分 '+avg+' · 电影 '+cnt['电影']+' / 电视剧 '+cnt['电视剧']+' / 综艺 '+cnt['综艺'],
+    items:hits.slice().sort((a,b)=>stNum(b.recommend)-stNum(a.recommend)).map(it=>({
+      id:it.id,t:it.name||'未命名',sub:(String(it.releaseDate||'').slice(0,4)||'—')+' · '+vol(it)+
+        ' · '+(splitNames(it.director).indexOf(name)>=0?'导演':'主演'),score:stNum(it.recommend)
+    }))};
+  renderModals();
+  const close=document.querySelector('.card--dash-ticket [data-action="dashCloseTicket"]');
+  if(close)close.focus({preventScroll:true});
+}
 function dashOpenTicket(el){
   const key=el.getAttribute('data-tk')||'';
   let info;
@@ -9206,6 +9331,26 @@ doAction=function(a,btn){
     case 'dashTicket': {dashOpenTicket(btn);return;}
     case 'dashOpenTicket': {dashOpenTicket(btn);return;}
     case 'dashCloseTicket': {state.dashModal=null;renderModals();return;}
+    case 'dashOpenPerson': {dashOpenPerson(btn.dataset.person);return;}
+    case 'discover': {
+      state.toolsOpen=false;state.discover.open=true;state.discover.confirmed=false;
+      state.discover.items=[];state.discover.msg='';state.discover.busy=false;renderModals();return;
+    }
+    case 'discoverCancel': {state.discover.open=false;backToTools();return;}
+    case 'discoverSettings': {
+      state.discover.open=false;state.toolsOpen=false;state.infoOpen=true;state.infoTab='settings';
+      renderModals();return;
+    }
+    case 'discoverConfirm': case 'discoverRefresh': {discoverLoad();return;}
+    case 'discoverMedia': {
+      if(state.discover.media!==btn.dataset.media){
+        state.discover.media=btn.dataset.media;state.discover.items=[];state.discover.msg='';
+        if(state.discover.confirmed){discoverLoad();return;}
+        renderModals();
+      }
+      return;
+    }
+    case 'discoverAdd': {discoverAdd(Number(btn.dataset.i));return;}
     case 'dashCopySummary': {dashCopySummary();return;}
     case 'statsTasteDim': {stOpts().tasteDim=btn.dataset.dim||'tags';renderStats();return;}
     case 'statsRankDim': {stOpts().rankDim=btn.dataset.dim||'director';stOpts().drill=null;stOpts().drillAnchor='';renderStats();return;}

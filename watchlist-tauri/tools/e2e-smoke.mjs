@@ -642,12 +642,15 @@ setTimeout(async function(){
               String(it.cast||'').split(/[、,，;；/]/).map(s=>s.trim()).indexOf(pname)>=0).length);
             ok('作品集条目可点开放映卡',!!q('.dash-tk-list li[data-action="dashOpenDetail"]'));
             if(state.dashModal.items.length){
+              const targetId=state.dashModal.items[0].id;
               __e2e_click('.dash-tk-list li[data-action="dashOpenDetail"]');
               ok('点作品集条目进入放映卡',!!q('.card--detail'));
+              ok('点条目后作品集已关闭不遮挡放映卡',!state.dashModal&&!q('.card--dash-ticket'));
+              ok('放映卡显示的是所点条目',!!state.detailItem&&state.detailItem.id===targetId);
+              ok('同一时刻只有一个遮罩不闪现',qa('.mask').length===1,'mask='+qa('.mask').length);
               __e2e_key('Escape');
-              if(state.dashModal)__e2e_key('Escape');
+              ok('一次 Esc 关闭放映卡',!state.detailItem&&!q('.card--detail'));
             }else __e2e_key('Escape');
-            ok('关掉作品集回到放映卡',!state.dashModal&&!!state.detailItem);
           }
           state.detailItem=null;renderModals();
         }

@@ -9327,7 +9327,7 @@ doAction=function(a,btn){
     }
     case 'dashTab': {dashSetTab(btn.dataset.dim||'genre');return;}
     case 'dashTrend': {dashSetTrend(btn.dataset.view||'month');return;}
-    case 'dashOpenDetail': {openDetail(btn.dataset.id);return;}
+    case 'dashOpenDetail': {state.dashModal=null;openDetail(btn.dataset.id);return;}
     case 'dashTicket': {dashOpenTicket(btn);return;}
     case 'dashOpenTicket': {dashOpenTicket(btn);return;}
     case 'dashCloseTicket': {state.dashModal=null;renderModals();return;}

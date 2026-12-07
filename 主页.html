@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="观影清单是一款本地优先、免安装的桌面观影记录工具。电影、电视剧、综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。">
+<!-- 社交分享：data-share-placeholder 标记的三处已指向项目域名 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="观影清单 WatchList">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="观影清单 · 把看过的每一部，都好好记住">
+<meta property="og:description" content="本地优先、免安装的桌面观影记录工具。电影、电视剧、综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。">
+<meta property="og:url" content="https://xnear.github.io/watchlist/" data-share-placeholder>
+<meta property="og:image" content="https://xnear.github.io/watchlist/og-preview.png" data-share-placeholder>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="观影清单 · 把看过的每一部，都好好记住">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="观影清单 · 把看过的每一部，都好好记住">
+<meta name="twitter:description" content="本地优先、免安装的桌面观影记录工具。电影、电视剧、综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。">
+<meta name="twitter:image" content="https://xnear.github.io/watchlist/og-preview.png" data-share-placeholder>
+<title>观影清单 · 把看过的每一部，都好好记住</title>
+<style>
+:root{
+  --bg:#FBFAF8;
+  --surface:#FFFFFF;
+  --text:#1C1A17;
+  --muted:#6E675D;
+  --line:#E9E5DD;
+  --accent:#B83A14;
+  --accent-soft:rgba(184,58,20,.07);
+  --star:#DDA503;
+  --serif:Georgia,"Times New Roman","Songti SC","SimSun",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+html[data-theme="dark"]{
+  --bg:#121110;
+  --surface:#1A1918;
+  --text:#F2EEE7;
+  --muted:#A9A29A;
+  --line:#302D2A;
+  --accent:#FF6335;
+  --accent-soft:rgba(255,99,53,.09);
+  --star:#F5C451;
+}
+@media (prefers-color-scheme:dark){
+  html:not([data-theme]){
+    --bg:#121110;
+    --surface:#1A1918;
+    --text:#F2EEE7;
+    --muted:#A9A29A;
+    --line:#302D2A;
+    --accent:#FF6335;
+    --accent-soft:rgba(255,99,53,.09);
+    --star:#F5C451;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:28px;scrollbar-gutter:stable}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 var(--sans)}
+a{color:inherit;text-decoration:none;text-underline-offset:.22em}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.wrap{width:min(1180px,calc(100% - 80px));margin-inline:auto}
+.skip{position:absolute;top:-80px;left:16px;z-index:9;padding:10px 16px;background:var(--surface);border:1px solid var(--line)}
+.skip:focus{top:14px}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.14;letter-spacing:-.025em;margin:0}
+h1{font-size:clamp(2.8rem,4.6vw,4.1rem);text-wrap:balance;max-width:11em}
+h2{font-size:clamp(2rem,3.2vw,2.8rem);text-wrap:balance}
+h3{font-family:var(--sans);font-size:18px;line-height:1.4;font-weight:600;letter-spacing:0}
+p{max-width:68ch;margin:0}
+
+.site-header{min-height:98px;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:1px solid var(--line)}
+.brand{display:inline-flex;align-items:center;gap:12px;font-size:24px;font-weight:650;letter-spacing:-.025em;flex-shrink:0}
+.brand:hover{text-decoration:none}
+.brand-mark{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:10px;overflow:hidden}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:cover}
+.brand-mark .logo-dark{display:none}
+html[data-theme="dark"] .brand-mark .logo-light{display:none}
+html[data-theme="dark"] .brand-mark .logo-dark{display:block}
+@media (prefers-color-scheme:dark){
+  html:not([data-theme]) .brand-mark .logo-light{display:none}
+  html:not([data-theme]) .brand-mark .logo-dark{display:block}
+}
+.brand > span{display:inline-flex;align-items:baseline;gap:10px}
+.brand small{color:var(--muted);font-size:14px;font-weight:400;letter-spacing:0}
+.site-nav{display:flex;align-items:center;gap:22px;font-size:14px}
+.site-nav a{color:var(--muted)}
+.site-nav a:hover{color:var(--text)}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);cursor:pointer}
+.theme-toggle:hover{color:var(--text);border-color:var(--accent)}
+.theme-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.theme-toggle [data-mode-icon]{display:none}
+.theme-toggle[data-mode="system"] [data-mode-icon="system"],
+.theme-toggle[data-mode="light"] [data-mode-icon="light"],
+.theme-toggle[data-mode="dark"] [data-mode-icon="dark"]{display:block}
+.github-link{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;color:var(--muted)}
+.github-link:hover{color:var(--text)}
+.github-link svg{width:19px;height:19px;fill:currentColor}
+
+.hero{display:grid;grid-template-columns:.9fr 1.1fr;align-items:center;gap:54px;padding-block:70px 78px}
+.eyebrow{font-size:14px;color:var(--muted);margin-bottom:20px}
+.lead{font-size:18px;line-height:1.7;color:var(--muted);margin-top:25px;margin-bottom:28px}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px 22px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 22px;border-radius:8px;font-size:15px;border:1px solid var(--line);color:var(--text);background:var(--surface)}
+.btn:hover{text-decoration:none;border-color:var(--accent)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{opacity:.9;border-color:var(--accent)}
+.btn-quiet{border-color:transparent;background:transparent;color:var(--muted);padding-inline:6px}
+.btn-quiet:hover{color:var(--text);border-color:transparent}
+.hero-note{margin-top:16px;font-size:13px;color:var(--muted)}
+.hero-note b{color:var(--accent);font-weight:600}
+
+.window{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.window-bar{display:flex;align-items:center;gap:6px;padding:11px 15px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.window-bar span:last-child{margin-left:8px}
+.window-tabs{display:flex;gap:24px;padding:0 18px;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+.window-tabs i{font-style:normal;padding:11px 0 9px;border-bottom:2px solid transparent}
+.window-tabs i.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.film-row{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);font-size:14px}
+.film-row:last-child{border-bottom:0}
+.cover-placeholder{width:26px;height:36px;flex:none;border-radius:3px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;color:var(--accent);font:600 12px/1 var(--serif)}
+.film-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.film-kind{font-size:12px;color:var(--muted)}
+.stars{color:var(--star);font-size:14px;letter-spacing:1px}
+.score{font:13px var(--mono);color:var(--muted);min-width:18px;text-align:right}
+
+.features{padding-block:16px 90px}
+.section-head{max-width:68ch;margin-bottom:38px}
+.section-head .eyebrow{margin-bottom:14px}
+.feature-row{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:56px;padding-block:44px;border-top:1px solid var(--line)}
+.feature-row:nth-child(even) .feature-art{order:-1}
+.feature-copy p{margin-top:14px;color:var(--muted)}
+.feature-copy ul{margin:18px 0 0;padding-left:18px;color:var(--muted);font-size:15px}
+.feature-copy li{margin:5px 0}
+.feature-art{min-height:210px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:18px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.demo-line{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.demo-pill{border:1px solid var(--line);border-radius:6px;padding:5px 10px;color:var(--text)}
+.demo-pill.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.demo-bars{display:flex;align-items:flex-end;gap:6px;height:84px;padding-top:8px}
+.demo-bars span{flex:1;background:var(--accent-soft);border-top:2px solid var(--accent);border-radius:2px 2px 0 0}
+.demo-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:6px}
+.demo-grid span{aspect-ratio:1;border-radius:2px;background:var(--accent-soft)}
+.demo-grid span.hot{background:var(--accent)}
+.demo-stars{font-size:26px;color:var(--star);letter-spacing:4px}
+.demo-card{border:1px solid var(--line);border-radius:8px;padding:14px;font-size:14px;background:var(--bg)}
+.demo-card b{display:block;font-family:var(--serif);font-size:18px;font-weight:400;margin-bottom:5px}
+
+.comfort{background:#121110;color:#F2EEE7;padding-block:78px}
+.comfort .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:54px;align-items:center}
+.comfort .eyebrow{color:#A9A29A}
+.comfort p{color:#C8C2BA;margin-top:22px}
+.comfort .btn{border-color:#46413C;background:#1A1918;color:#F2EEE7}
+.comfort .btn:hover{border-color:#FF6335}
+.comfort-view{border:1px solid #383430;border-radius:12px;background:#1A1918;padding:20px}
+.comfort-view .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+.comfort-view .kpi{border:1px solid #383430;border-radius:8px;padding:12px}
+.comfort-view .kpi small{display:block;color:#A9A29A;font-size:12px}
+.comfort-view .kpi strong{display:block;font:600 22px/1.3 var(--mono);color:#FF6335;margin-top:5px}
+.comfort-chart{height:96px;display:flex;align-items:flex-end;gap:5px;border-bottom:1px solid #383430;padding-bottom:0}
+.comfort-chart span{flex:1;background:#FF6335;border-radius:3px 3px 0 0;opacity:.75}
+.comfort-chart span:nth-child(3n){opacity:.35}
+.comfort-foot{display:flex;align-items:center;gap:16px;margin-top:14px;font-size:12px;color:#A9A29A}
+.comfort-foot .stars{color:#F5C451}
+
+.ownership{padding-block:88px;border-top:1px solid var(--line)}
+.ownership .section-head{margin-bottom:34px}
+.own-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.own-item{border:1px solid var(--line);border-radius:12px;padding:22px;background:var(--surface)}
+.own-item .num{font:13px var(--mono);color:var(--accent);margin-bottom:10px}
+.own-item p{margin-top:10px;font-size:15px;color:var(--muted)}
+
+.faq{padding-block:10px 88px;border-top:1px solid var(--line)}
+.faq .section-head{margin-bottom:30px}
+.faq details{border-bottom:1px solid var(--line);padding:16px 0}
+.faq summary{cursor:pointer;font-size:17px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:20px var(--mono);color:var(--accent)}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin-top:13px;color:var(--muted);font-size:15px}
+
+.download{border-top:1px solid var(--line);background:var(--surface);padding-block:66px}
+.download .wrap{display:flex;align-items:center;justify-content:space-between;gap:30px;flex-wrap:wrap}
+.download h2{font-size:clamp(1.8rem,2.6vw,2.4rem)}
+.download p{margin-top:10px;color:var(--muted);font-size:15px}
+.placeholder-note{margin-top:10px;font-size:13px;color:var(--muted)}
+.placeholder-note code{font:12px var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:2px 6px}
+
+.site-footer{padding-block:34px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.site-footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+@media (max-width:860px){
+  .wrap{width:calc(100% - 40px)}
+  .site-header{min-height:72px}
+  .site-nav{gap:12px;font-size:13px}
+  .site-nav a:nth-child(2){display:none}
+  .brand{font-size:19px}
+  .brand-mark{width:34px;height:34px}
+  .hero,.comfort .wrap,.feature-row{grid-template-columns:1fr;gap:28px}
+  .hero > *,.feature-row > *,.comfort .wrap > *{min-width:0}
+  .hero{padding-block:48px 58px}
+  .feature-row:nth-child(even) .feature-art{order:0}
+  .own-grid{grid-template-columns:1fr}
+  .feature-row{padding-block:32px}
+  .features{padding-bottom:60px}
+  .comfort,.ownership{padding-block:56px}
+  .window{min-width:0}
+}
+@media (max-width:520px){
+  .site-nav{gap:8px}
+  .site-nav a:nth-child(1){display:none}
+  .window-tabs{gap:18px;padding-inline:12px}
+  .film-row{gap:8px;padding:10px 12px}
+  .film-kind,.score{display:none}
+  .stars{font-size:12px;letter-spacing:0}
+  .download .wrap{gap:14px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="site-header wrap">
+  <a class="brand" href="#" aria-label="观影清单首页">
+    <span class="brand-mark" aria-hidden="true"><img class="logo-light" src="logo-light.png" alt=""><img class="logo-dark" src="logo-dark.png" alt=""></span>
+    <span>观影清单<small>WatchList</small></span>
+  </a>
+  <nav class="site-nav" aria-label="导航">
+    <a href="#features">功能</a>
+    <a href="#interface">界面</a>
+    <a href="#faq">常见问题</a>
+    <button class="theme-toggle" type="button" data-mode="system" aria-label="主题：跟随系统。点击切换为浅色。" title="主题：跟随系统。点击切换为浅色。">
+      <svg data-mode-icon="system" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg>
+      <svg data-mode-icon="light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>
+      <svg data-mode-icon="dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 13.1A8.5 8.5 0 0 1 10.9 3.5a8.5 8.5 0 1 0 9.6 9.6Z"/></svg>
+    </button>
+    <a class="github-link" href="https://github.com/XNear/watchlist" data-github-placeholder aria-label="GitHub 仓库" title="GitHub 仓库">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.88.31-1.6.83-2.16-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.21.82a7.7 7.7 0 0 1 4.02 0c1.54-1.04 2.21-.82 2.21-.82.44 1.1.16 1.92.08 2.12.52.56.83 1.28.83 2.16 0 3.08-1.87 3.75-3.66 3.95.29.25.55.74.55 1.49v2.21c0 .21.15.46.56.38A8 8 0 0 0 8 .2Z"/></svg>
+    </a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <div>
+      <p class="eyebrow">本地优先 · 免安装桌面应用</p>
+      <h1 id="hero-title">把看过的每一部，都好好记住。</h1>
+      <p class="lead">电影、电视剧、综艺分卷记录；评分、短评、观后感写在同一张放映卡上。数据全在本机，拷到 U 盘就能带走。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#download">下载 Windows 版</a>
+        <a class="btn btn-quiet" href="#interface">看看界面 →</a>
+      </div>
+      <p class="hero-note"><b>V2.0.6</b> · 无需安装 · 数据跟着文件夹走</p>
+    </div>
+    <div class="window" aria-label="应用界面预览">
+      <div class="window-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>观影清单</span></div>
+      <div class="window-tabs"><i class="on">电影</i><i>电视剧</i><i>综艺</i></div>
+      <div class="film-row"><span class="cover-placeholder">影</span><span class="film-name">海边的曼彻斯特</span><span class="film-kind">电影</span><span class="stars">★★★★</span><span class="score">4</span></div>
+      <div class="film-row"><span class="cover-placeholder">剧</span><span class="film-name">请回答 1988</span><span class="film-kind">电视剧</span><span class="stars">★★★★★</span><span class="score">5</span></div>
+      <div class="film-row"><span class="cover-placeholder">综</span><span class="film-name">快乐再出发</span><span class="film-kind">综艺</span><span class="stars">★★★★</span><span class="score">4</span></div>
+      <div class="film-row"><span class="cover-placeholder">影</span><span class="film-name">小森林 · 夏秋篇</span><span class="film-kind">电影</span><span class="stars">★★★★★</span><span class="score">5</span></div>
+    </div>
+  </section>
+
+  <section class="features wrap" id="features" aria-labelledby="features-title">
+    <div class="section-head">
+      <p class="eyebrow">为你而做</p>
+      <h2 id="features-title">记录，也可以很顺手。</h2>
+    </div>
+
+    <div class="feature-row">
+      <div class="feature-copy">
+        <h3>三卷清单，随手归位</h3>
+        <p>电影、电视剧、综艺分开存放，片名、题材、片长、上映与观看日期一眼看清。</p>
+        <ul><li>列宽可拖，双击复位</li><li>观后感列自动占满余量</li></ul>
+      </div>
+      <div class="feature-art" aria-hidden="true">
+        <div class="demo-line"><span class="demo-pill on">电影</span><span class="demo-pill">电视剧</span><span class="demo-pill">综艺</span></div>
+        <div class="demo-line"><span class="demo-pill">海边的曼彻斯特</span><span>★★★★</span></div>
+        <div class="demo-line"><span class="demo-pill">小森林 · 夏秋篇</span><span>★★★★★</span></div>
+      </div>
+    </div>
+
+    <div class="feature-row">
+      <div class="feature-copy">
+        <h3>放映卡，把感受写完整</h3>
+        <p>点开一部片，评分、短评、观后感、剧情简介各有位置；作品信息就地改，改完即存。</p>
+        <ul><li>五星恒为暖黄，不随主题变色</li><li>写错了可以撤销，最多 50 步</li></ul>
+      </div>
+      <div class="feature-art" aria-hidden="true">
+        <div class="demo-card"><b>海边的曼彻斯特</b><span class="demo-stars">★★★★</span></div>
+        <div class="demo-line"><span class="demo-pill">短评</span><span>有些生活，只能慢慢接受。</span></div>
+        <div class="demo-line"><span class="demo-pill">观后感</span><span>写下当时想到的那句话。</span></div>
+      </div>
+    </div>
+
+    <div class="feature-row">
+      <div class="feature-copy">
+        <h3>统计看板，看见自己的口味</h3>
+        <p>画像、评分偏好、观看节奏、年度热力、个人高分榜。点开任意条目就能看口径。</p>
+        <ul><li>52 × 7 全年热力格</li><li>需要时导出 CSV</li></ul>
+      </div>
+      <div class="feature-art" aria-hidden="true">
+        <div class="demo-bars"><span style="height:32%"></span><span style="height:56%"></span><span style="height:44%"></span><span style="height:78%"></span><span style="height:62%"></span><span style="height:90%"></span><span style="height:54%"></span><span style="height:70%"></span></div>
+        <div class="demo-grid">
+          <span></span><span class="hot"></span><span></span><span></span><span class="hot"></span><span></span><span></span><span class="hot"></span><span></span><span></span><span class="hot"></span><span></span>
+          <span></span><span></span><span class="hot"></span><span></span><span></span><span></span><span class="hot"></span><span></span><span></span><span class="hot"></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature-row">
+      <div class="feature-copy">
+        <h3>随机选片，治好选择困难</h3>
+        <p>不知道看什么，就从清单里随机挑一部。简介展开慢慢读，不合胃口再换一部。</p>
+        <ul><li>优先从想看的条目里挑</li><li>换片不闪屏，只换内容</li></ul>
+      </div>
+      <div class="feature-art" aria-hidden="true">
+        <div class="demo-card"><b>今晚，就看这一部</b><span>从清单里随机挑一部，先看简介。</span></div>
+        <div class="demo-line"><span class="demo-pill on">再看一部</span><span class="demo-pill">展开简介</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="comfort" id="interface" aria-labelledby="comfort-title">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">深色主题</p>
+        <h2 id="comfort-title">熄灯了，也能继续看。</h2>
+        <p>深夜打开深色主题，橙红强调与恒黄五星在暗处刚好。表格、放映卡、统计看板，同一套配色，不用适应第二遍。</p>
+        <div class="actions"><button class="btn" type="button" data-preview="dark">切换深色主题</button></div>
+      </div>
+      <div class="comfort-view" aria-hidden="true">
+        <div class="kpis"><div class="kpi"><small>已看</small><strong>128</strong></div><div class="kpi"><small>平均分</small><strong>4.2</strong></div><div class="kpi"><small>今年</small><strong>36</strong></div></div>
+        <div class="comfort-chart"><span style="height:36%"></span><span style="height:52%"></span><span style="height:42%"></span><span style="height:74%"></span><span style="height:58%"></span><span style="height:88%"></span><span style="height:64%"></span><span style="height:70%"></span></div>
+        <div class="comfort-foot"><span class="stars">★★★★★</span><span>我的评分</span><span>恒为暖黄</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ownership wrap" aria-labelledby="own-title">
+    <div class="section-head">
+      <p class="eyebrow">数据主权</p>
+      <h2 id="own-title">数据在你手里，不在云端。</h2>
+      <p>没有账号，没有同步服务。整个文件夹拷到哪里，清单就在哪里。</p>
+    </div>
+    <div class="own-grid">
+      <div class="own-item"><div class="num">01</div><h3>免安装绿色版</h3><p>双击 watchlist.exe 就能用。整个文件夹可以拷到任意电脑或 U 盘，数据跟着走。</p></div>
+      <div class="own-item"><div class="num">02</div><h3>自动备份与撤销</h3><p>改动约 0.6 秒后落盘，每次保存前留一份历史版本；Ctrl+Z / Ctrl+Shift+Z 最多 50 步。</p></div>
+      <div class="own-item"><div class="num">03</div><h3>隐私可控</h3><p>全部数据在本机 JSON 与封面目录，不上传。外传前记得删掉 settings.json 里的明文密钥。</p></div>
+    </div>
+  </section>
+
+  <section class="faq wrap" id="faq" aria-labelledby="faq-title">
+    <div class="section-head"><p class="eyebrow">开始前</p><h2 id="faq-title">你可能想知道。</h2></div>
+    <details><summary>数据存在哪里？</summary><p>全在程序所在文件夹：观影清单.json、covers/ 封面目录、backups/ 历史版本。若程序放在无写入权限的目录，数据会自动改存到系统应用数据目录。</p></details>
+    <details><summary>需要联网吗？</summary><p>日常记录、统计、随机选片都不联网。首次启动若提示缺少 WebView2，需要联网安装一次；查片录入的数据源密钥需自行配置。</p></details>
+    <details><summary>怎么更新？</summary><p>用新版本文件夹里的 watchlist.exe 替换旧文件即可，观影清单.json 与其它数据文件保留不动。改动前建议先复制整个文件夹。</p></details>
+    <details><summary>能在多台设备上用吗？</summary><p>可以拷贝整个文件夹使用，但不建议多台设备同时编辑同一个网盘目录，容易产生冲突副本。</p></details>
+    <details><summary>删错了怎么办？</summary><p>删除的条目进「工具 → 回收站」，可恢复或彻底删除；Ctrl+Z 可撤销，底部状态条还有 6 秒的撤销按钮。</p></details>
+  </section>
+
+  <section class="download" id="download" aria-labelledby="download-title">
+    <div class="wrap">
+      <div><h2 id="download-title">开始记录。</h2><p>V2.0.6 · 解压即用 · 数据跟着文件夹走</p></div>
+      <div>
+        <a class="btn btn-primary" href="https://github.com/XNear/watchlist/releases/download/V2.0.6/WatchList-V2.0.6-win-x64.zip" data-download-placeholder>下载 Windows 版</a>
+        <p class="placeholder-note">Windows 10/11 · ZIP 解压即用 · 约 4 MB</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="wrap"><span>观影清单 · WatchList</span><span><a href="https://github.com/XNear/watchlist/issues" data-footer-placeholder>问题与反馈</a> · <a href="https://github.com/XNear/watchlist#隐私与许可" data-footer-placeholder>隐私政策</a></span><span>本地优先的观影记录工具 · V2.0.6</span></div></footer>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  var btn=document.querySelector('.theme-toggle[data-mode]');
+  var key='watchlist-site-theme';
+  var modes=['system','light','dark'];
+  var labels={
+    system:'主题：跟随系统。点击切换为浅色。',
+    light:'主题：浅色。点击切换为深色。',
+    dark:'主题：深色。点击切换为跟随系统。'
+  };
+  var saved=localStorage.getItem(key);
+  var current=modes.indexOf(saved)>=0?saved:'system';
+  function apply(){
+    if(current==='system'){root.removeAttribute('data-theme');}
+    else{root.setAttribute('data-theme',current);}
+    btn.dataset.mode=current;
+    btn.setAttribute('aria-label',labels[current]);
+    btn.title=labels[current];
+  }
+  btn.addEventListener('click',function(){
+    current=modes[(modes.indexOf(current)+1)%modes.length];
+    localStorage.setItem(key,current);
+    apply();
+  });
+  apply();
+  var preview=document.querySelector('[data-preview]');
+  preview.addEventListener('click',function(){
+    current='dark';
+    localStorage.setItem(key,'dark');
+    apply();
+  });
+})();
+</script>
+</body>
+</html>

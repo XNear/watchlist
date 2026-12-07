@@ -1,0 +1,6 @@
+# Fix the GNU toolchain for this project.
+# rustup's machine default is stable-x86_64-pc-windows-msvc, but this app is
+# built and linked with the GNU toolchain + C:\Users\Near\mingw64.
+# rustup walks up from src-tauri/ and finds this file at the project root.
+[toolchain]
+channel = "stable-x86_64-pc-windows-gnu"

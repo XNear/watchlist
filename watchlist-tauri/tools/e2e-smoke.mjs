@@ -533,6 +533,54 @@ setTimeout(async function(){
       state.search='';state.searchAll=false;state.category='movie';syncScopeBtn();renderTable();
       ok('关闭全卷后恢复只搜当前卷',filteredList().every(x=>state.db.movieList.indexOf(x)>=0));
     }
+    /* ---- 阶段一：内联搜索过滤 + 行光标快速评分 ---- */
+    {
+      const parse=parseSearch('y:2008 sc:>8 诺兰');
+      ok('搜索语法解析出年份/评分 token',parse.tokens.length===2&&
+        parse.tokens[0].field==='year'&&parse.tokens[0].val==='2008'&&
+        parse.tokens[1].field==='score'&&parse.tokens[1].val==='>8');
+      ok('搜索语法自由文本保留',parse.text==='诺兰');
+      const nonWhite=parseSearch('演员:张三');
+      ok('非白名单 key 整段留作文本',nonWhite.tokens.length===0&&nonWhite.text==='演员:张三');
+      /* 用合成数据验证各 token 命中，不依赖真实片单内容 */
+      const probe=normalizeItem({id:'__tok__',name:'语法探针片',director:'诺兰',cast:'墨菲',
+        tags:['悬疑'],region:'美国',releaseDate:'2008-01-01',watchDate:'2020-05-05',recommend:9,
+        status:'watched'});
+      ok('token 年份按上映口径命中',matchToken(probe,{field:'year',val:'2008'})===true&&
+        matchToken(probe,{field:'year',val:'2009'})===false);
+      ok('token 评分比较与区间',matchToken(probe,{field:'score',val:'>8'})===true&&
+        matchToken(probe,{field:'score',val:'8-9'})===true&&
+        matchToken(probe,{field:'score',val:'<8'})===false);
+      ok('token 状态支持中文与 key',matchToken(probe,{field:'status',val:'看过'})===true&&
+        matchToken(probe,{field:'status',val:'watched'})===true&&
+        matchToken(probe,{field:'status',val:'弃剧'})===false);
+      ok('token 导演/主演/题材/地区',matchToken(probe,{field:'director',val:'诺兰'})===true&&
+        matchToken(probe,{field:'cast',val:'墨菲'})===true&&
+        matchToken(probe,{field:'tags',val:'悬疑'})===true&&
+        matchToken(probe,{field:'region',val:'美国'})===true);
+      /* 走真实 filteredList：组合条件应同时生效 */
+      state.search='__不存在__';renderTable();
+      ok('自由文本无命中时结果为空',filteredList().length===0);
+      state.search='';renderTable();
+      /* 行光标快速评分：J 走到首行，数字键打分，再撤销（全走真实按键） */
+      if(q('#tableWrap tbody tr [data-action="detail"]')){
+        state.rowCursor=-1;__e2e_key('j');
+        ok('J 键把行光标移到首行',state.rowCursor===0,'rowCursor='+state.rowCursor);
+        const tr=document.querySelectorAll('#tableWrap tbody tr')[state.rowCursor];
+        const rid=tr.querySelector('[data-action="detail"]').dataset.id;
+        const beforeScore=Number(getItem(rid).recommend)||0;
+        __e2e_key('7');
+        ok('数字键给行光标条目打 7 分',Number(getItem(rid).recommend)===7,
+          'before='+beforeScore+' after='+getItem(rid).recommend);
+        __e2e_key('z',{ctrlKey:true});
+        ok('快速评分进撤销栈可撤回',Number(getItem(rid).recommend)===beforeScore,
+          'after undo='+getItem(rid).recommend);
+        __e2e_key('0');
+        ok('数字键 0 设满分 10',Number(getItem(rid).recommend)===10);
+        __e2e_key('z',{ctrlKey:true});
+        state.rowCursor=-1;
+      }
+    }
     /* ---- 文本字段长度上限 ---- */
     const longItem=normalizeItem({id:'len-1',name:'N'.repeat(500),director:'D'.repeat(500),
       cast:'C'.repeat(1000),review:'R'.repeat(30000),comment:'M'.repeat(20000),synopsis:'S'.repeat(30000)});

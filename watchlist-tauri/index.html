@@ -2674,6 +2674,49 @@ function yearOf(it){return state.yearMode==='watch'?watchYear(it):relYear(it);}
    所有用 filteredList 的地方（表格/封面墙/导航/导出/统计口径）自动保持一致。 */
 function allItems(){return ['movieList','dramaList','varietyList'].reduce((a,k)=>a.concat(state.db[k]||[]),[]);}
 function itemCat(it){return (state.db.movieList||[]).includes(it)?'movie':(state.db.dramaList||[]).includes(it)?'drama':'variety';}
+/* 内联搜索语法：白名单前缀 key:value，多个条件 AND；同类多次 OR。
+   非白名单的 xx:yy 整段留作自由文本，观后感里的冒号不会被误解析。 */
+const SEARCH_TOKEN_KEYS={y:'year',st:'status',sc:'score',d:'director',a:'cast',t:'tags',r:'region'};
+function parseSearch(raw){
+  const q=String(raw||'').trim();
+  const tokens=[]; const free=[];
+  const re=/(?:^|\s)([a-z]{1,2})\s*[:：]\s*(\S+)/gi;
+  let last=0,m;
+  while((m=re.exec(q))){
+    const field=SEARCH_TOKEN_KEYS[m[1].toLowerCase()];
+    if(!field)continue;                       /* 非白名单：整段留在自由文本 */
+    tokens.push({field,val:m[2]});
+    free.push(q.slice(last,m.index));
+    last=m.index+m[0].length;
+  }
+  free.push(q.slice(last));
+  return {tokens,text:free.join(' ').trim().toLowerCase()};
+}
+function matchToken(it,t){
+  const v=t.val.toLowerCase();
+  switch(t.field){
+    case 'year':{
+      const y=yearOf(it); if(!y)return false;
+      const mm=/^(\d{4})\s*-\s*(\d{4})$/.exec(v);
+      if(mm)return y>=+mm[1]&&y<=+mm[2];
+      return String(y)===v;
+    }
+    case 'status':return (STATUS_ZH[statusOf(it)]||'').toLowerCase()===v||statusOf(it)===v;
+    case 'score':{
+      const s=Number(it.recommend)||0;
+      const rg=/^([0-9]+(?:\.[0-9]+)?)\s*-\s*([0-9]+(?:\.[0-9]+)?)$/.exec(v);
+      if(rg)return s>=+rg[1]&&s<=+rg[2];
+      if(v[0]==='>')return s>+v.slice(1);
+      if(v[0]==='<')return s<+v.slice(1);
+      return s===Number(v);
+    }
+    case 'director':return String(it.director||'').toLowerCase().includes(v);
+    case 'cast':return String(it.cast||'').toLowerCase().includes(v);
+    case 'tags':return (it.tags||[]).some(x=>String(x).toLowerCase().includes(v));
+    case 'region':return String(it.region||'').toLowerCase().includes(v);
+  }
+  return true;
+}
 function filteredList(){
   let list=(state.searchAll&&state.db?allItems():currentList()).filter(it=>{
     if(state.filter.status && statusOf(it)!==state.filter.status)return false;
@@ -2684,15 +2727,16 @@ function filteredList(){
     if(state.filter.yearEnd && yearOf(it)>Number(state.filter.yearEnd))return false;
     return true;
   });
-  const kw=state.search.trim().toLowerCase();
-  if(kw){
+  const q=parseSearch(state.search);
+  if(q.tokens.length)list=list.filter(it=>q.tokens.every(t=>matchToken(it,t)));
+  if(q.text){
     const hay=it=>([
       it.name,it.originalName,it.director,it.cast,it.region,it.tags.join(' '),
       it.duration,it.releaseDate,it.watchDate,it.review,it.comment,
       STATUS_ZH[statusOf(it)],
       (it.recommend?fmtNum(it.recommend):'')
     ].join(' ')).toLowerCase();
-    list=list.filter(it=>hay(it).includes(kw));
+    list=list.filter(it=>hay(it).includes(q.text));
   }
   return applySort(list);
 }
@@ -2795,7 +2839,7 @@ function renderShell(){
         '<div id="mast"></div>'+
         '<div class="search" id="searchRow">'+
         '<button class="s-pick" data-action="picker" title="按片名去豆瓣 / TMDB 查，一键填入">'+icon('search')+'查片录入</button>'+
-        '<input id="searchInput" placeholder="搜片名 / 导演 / 题材 / 地区 / 观后感…" autocomplete="off"/>'+
+        '<input id="searchInput" placeholder="搜片名 / 导演 / 题材 / 地区 / 观后感…" autocomplete="off" title="可写条件：y:2008 年份 · st:弃剧 状态 · sc:&gt;8 评分 · d:诺兰 导演 · a:主演 · t:题材 · r:地区；空格分开=同时满足"/>'+
         '<button class="s-scope'+(state.searchAll?' on':'')+'" id="sScope" data-action="toggleScope" title="开启后一次搜索电影 / 电视剧 / 综艺三卷" aria-pressed="'+state.searchAll+'">全卷</button>'+
         '<button class="s-clear" id="sClear" data-action="clearSearch" title="清除搜索" hidden>×</button>'+
         '<span class="s-count" id="sCount"></span>'+
@@ -7308,7 +7352,8 @@ function toolsHtml(){
   ];
   return panel('工具箱',
     '<p class="x-note">这些都是低频功能，收在一个入口里，主界面一行按钮都不加。'+
-    '快捷键：/ 搜片 · N 新增 · J/K 走行 · Enter 开卡 · Ctrl+S 保存 · Ctrl+Z 撤销。</p>'+
+    '快捷键：/ 搜片 · N 新增 · J/K 走行 · 数字键 1-9/0 给当前行快速评分(0=10分) · Enter 开卡 · Ctrl+S 保存 · Ctrl+Z 撤销。</p>'+
+    '搜索框支持条件：y:2008 · st:弃剧 · sc:&gt;8 · d:导演 · a:主演 · t:题材 · r:地区，空格分开=同时满足。</p>'+
     '<div class="tool-grid">'+items.map(x=>
       '<button class="tool-item" data-action="'+x[0]+'"><b>'+esc(x[1])+'</b><small>'+esc(x[2])+'</small></button>'
     ).join('')+'</div>'+
@@ -8962,6 +9007,20 @@ onChange=function(e){
   return _onChange(e);
 };
 
+/* 快速评分：J/K 走行后按 1-9 设对应分、0 设满分 10，走撤销栈。
+   绑定行光标而非批量选择，复用现有 rowCursor，不引入新状态。 */
+function quickRate(d){
+  const tr=document.querySelectorAll('#tableWrap tbody tr')[state.rowCursor];
+  const b=tr&&tr.querySelector('[data-action="detail"]');
+  if(!b)return;
+  const it=getItem(b.dataset.id);
+  if(!it)return;
+  const score=d===0?10:d;
+  if(Number(it.recommend)===score)return;
+  cmdRun('快速评分',()=>{it.recommend=score;});
+  renderTable();renderStats();paintEdge();updateStatusBar();
+  setStatus('已给「'+(it.name||'')+'」评分 '+score+'（Ctrl+Z 可撤销）');
+}
 const _onDocKey=onDocKey;
 onDocKey=function(e){
   if(state.focusTrap&&e.key==='Tab'){trapTab(e);return;}
@@ -8990,6 +9049,11 @@ onDocKey=function(e){
     if(e.key==='n'||e.key==='N'){e.preventDefault();addRow();return;}
     if(e.key==='j'||e.key==='J'){e.preventDefault();moveRow(1);return;}
     if(e.key==='k'||e.key==='K'){e.preventDefault();moveRow(-1);return;}
+    /* 数字键快速评分：只在有行光标时生效，1-9=对应分、0=10 分 */
+    if(/^[0-9]$/.test(e.key)&&state.rowCursor>=0){
+      const tr=document.querySelectorAll('#tableWrap tbody tr')[state.rowCursor];
+      if(tr){e.preventDefault();quickRate(Number(e.key));return;}
+    }
     if(e.key==='Enter'){
       const rows=document.querySelectorAll('#tableWrap tbody tr');
       const tr=rows[state.rowCursor];

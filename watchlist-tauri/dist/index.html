@@ -932,6 +932,9 @@ html.dark .card--b2 .card-status .st-btn.on{background:var(--mark);border-color:
 .move-menu button:hover{background:var(--sheet-2);}
 .move-menu button[disabled]{color:var(--ink-3);cursor:default;background:none;}
 .move-menu .cur{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--mark);}
+/* 类型必选：draft 未选类型时给「类型」按钮一圈醒目描边，点选后消失 */
+.type-pick.need .foot-btn{border-color:var(--mark);color:var(--mark);animation:typePulse .7s ease 2;}
+@keyframes typePulse{0%,100%{box-shadow:0 0 0 0 rgba(184,58,20,0);}50%{box-shadow:0 0 0 3px rgba(184,58,20,.22);}}
 
 /* ---------- 写作面：观后感/备注单独一页纸，显式保存 ---------- */
 .writer{
@@ -2607,8 +2610,8 @@ const state={
   db:null, category:'movie', isDark:LS.get('watchlist-theme')==='dark',
   colWidths:loadColWidths(),
   filter:{minScore:0,region:[],tags:[],yearStart:'',yearEnd:'',status:''},
-  search:'', searchAll:false, sortBy:'time', sortDir:'desc', yearPop:false, yearMode:(LS.get('watchlist-yearmode')==='watch'?'watch':'release'), view:(function(){const v=LS.get('watchlist-view');return v==='table'?'table':'poster';})(), fsSupported:false, fileHandle:null, pendingHandle:null, fileName:null,
-  detailItem:null, tagOpen:false, importOpen:false, statusMsg:'', moveOpen:false, statusUndo:null, confirmDel:null, confirmName:null, dupReturn:null,
+  search:'', searchAll:true, sortBy:'time', sortDir:'desc', yearPop:false, yearMode:(LS.get('watchlist-yearmode')==='watch'?'watch':'release'), view:(function(){const v=LS.get('watchlist-view');return v==='table'?'table':'poster';})(), fsSupported:false, fileHandle:null, pendingHandle:null, fileName:null,
+  detailItem:null, detailDraft:false, draftCat:'', tagOpen:false, importOpen:false, statusMsg:'', moveOpen:false, statusUndo:null, confirmDel:null, confirmName:null, dupReturn:null,
   /* 统计页数据钻取：统一走弹窗，不在卡片里就地展开票据（kind:'person' 为人物作品集） */
   dashModal:null,
   /* 热门发现：联网前必须弹确认，未确认前 items 恒为空、不发任何请求 */
@@ -2644,6 +2647,8 @@ function rollNo(cat){return {movie:'Ⅰ',drama:'Ⅱ',variety:'Ⅲ'}[cat||state.c
    总是回退（不限 searchAll）：重复片名提示里点开别的卷的同名条目时，
    放映卡上的状态、评分、观后感等操作要能落到它真实所在的卷。 */
 function getItem(id){
+  /* draft（新增未落库）：放映卡内所有就地编辑都经 getItem，特判后直接改 draft 对象，不入 db、不落盘 */
+  if(state.detailDraft && state.detailItem && String(id)===String(state.detailItem.id)) return state.detailItem;
   const hit=currentList().find(i=>i.id===id);
   if(hit)return hit;
   for(const k of ['movieList','dramaList','varietyList']){const f=(state.db[k]||[]).find(i=>i.id===id);if(f)return f;}
@@ -2849,7 +2854,6 @@ function renderShell(){
         '<div class="search" id="searchRow">'+
         '<button class="s-pick" data-action="picker" title="按片名去豆瓣 / TMDB 查，一键填入">'+icon('search')+'查片录入</button>'+
         '<input id="searchInput" placeholder="搜片名 / 导演 / 题材 / 地区 / 观后感…" autocomplete="off" title="可写条件：y:2008 年份 · st:弃剧 状态 · sc:&gt;8 评分 · d:诺兰 导演 · a:主演 · t:题材 · r:地区；空格分开=同时满足"/>'+
-        '<button class="s-scope'+(state.searchAll?' on':'')+'" id="sScope" data-action="toggleScope" title="开启后一次搜索电影 / 剧集 / 综艺三卷" aria-pressed="'+state.searchAll+'">全卷</button>'+
         '<button class="s-clear" id="sClear" data-action="clearSearch" title="清除搜索" hidden>×</button>'+
         '<span class="s-count" id="sCount"></span>'+
         '<span class="s-year-wrap" id="yearWrap">'+yearInnerHtml()+'</span>'+
@@ -2952,7 +2956,7 @@ function onColRzDblClick(e){
 function renderControls(){
   document.getElementById('mast').innerHTML=
     '<div class="mast"><div>'+
-      '<h1 class="mast-h" id="mastTitle">'+(state.searchAll?'全部':catName())+'</h1>'+
+      '<h1 class="mast-h" id="mastTitle">'+(state.searchAll?'全卷':catName())+'</h1>'+
       '<p class="mast-meta" id="mastMeta"></p>'+
     '</div><div class="mast-acts">'+
       '<button class="btn ghost only-narrow" data-action="toggleFilters">筛选</button>'+
@@ -3005,7 +3009,7 @@ function renderSidebar(){
       '</button>'+
       '<div class="f-body"><div class="f-chips">'+chips(arr,type)+'</div></div>'+
     '</div>';
-  const cats=[['movie','电影'],['drama','剧集'],['variety','综艺']];
+  const cats=[['all','全卷'],['movie','电影'],['drama','剧集'],['variety','综艺']];
   const counts={movie:state.db.movieList.length,drama:state.db.dramaList.length,variety:state.db.varietyList.length};
   const total=counts.movie+counts.drama+counts.variety;
   /* 状态分段：计数按当前卷全量算，不受状态筛选本身影响，否则点进去数字会跳 */
@@ -3022,11 +3026,14 @@ function renderSidebar(){
     '</div>';
   document.getElementById('rail').innerHTML=
     '<div class="rail-h"><span>卷册</span><b>'+total+'</b></div>'+
-    '<div class="cats">'+cats.map(([k,l])=>
-      '<button class="cat" data-tab="'+k+'" aria-selected="'+(state.category===k)+'">'+
-      '<i class="rn">'+rollNo(k)+'</i><span class="cn">'+l+'</span>'+
-      '<span class="n">'+counts[k]+'</span></button>'
-    ).join('')+'</div>'+
+    '<div class="cats">'+cats.map(([k,l])=>{
+      const on=k==='all'?state.searchAll:(!state.searchAll&&state.category===k);
+      const badge=k==='all'?'〇':rollNo(k);
+      const num=k==='all'?total:counts[k];
+      return '<button class="cat" data-tab="'+k+'" aria-selected="'+on+'">'+
+        '<i class="rn">'+badge+'</i><span class="cn">'+l+'</span>'+
+        '<span class="n">'+num+'</span></button>';
+    }).join('')+'</div>'+
     '<div class="stseg">'+seg.map(([v,l,n])=>
       '<button class="st" data-action="status" data-value="'+v+'" aria-selected="'+(state.filter.status===v)+'">'+
       l+'<b>'+n+'</b></button>'
@@ -3386,7 +3393,7 @@ function syncScopeBtn(){
   if(b){b.classList.toggle('on',state.searchAll);b.setAttribute('aria-pressed',String(state.searchAll));}
   /* 报头大标题：全卷显示「全部」，选定卷时显示卷名 */
   const t=document.getElementById('mastTitle');
-  if(t)t.textContent=state.searchAll?'全部':catName();
+  if(t)t.textContent=state.searchAll?'全卷':catName();
 }
 
 /* ============================================================
@@ -4613,12 +4620,17 @@ function pkParseNow(){
 }
 
 /* ---------- 弹层 ---------- */
-/* 归属菜单：三卷全列，当前卷禁用并标注，避免用户回忆自己现在在哪一卷 */
+/* 类型选择菜单：三卷全列。
+   - 已有条目：点选即 moveItem 改类型（所在卷=类型），当前卷禁用并标注。
+   - draft（未落库）：点选只记 state.draftCat，不触发 moveItem（条目还不在 db 里）。
+   类型即归属，单一数据源，判重/统计/编号全部不受影响。 */
 function moveMenuHtml(it){
+  const isDraft=state.detailDraft&&state.detailItem&&String(it.id)===String(state.detailItem.id);
+  const cur=isDraft?state.draftCat:state.category;
   return '<div class="move-menu">'+CATS.map(c=>
-      '<button type="button" data-action="moveItem" data-id="'+esc(it.id)+'" data-to="'+c[0]+'"'+
-      (c[0]===state.category?' disabled':'')+'>'+c[1]+
-      (c[0]===state.category?'<span class="cur">当前</span>':'')+
+      '<button type="button" data-action="'+(isDraft?'draftPickCat':'moveItem')+'" data-id="'+esc(it.id)+'" data-to="'+c[0]+'"'+
+      (c[0]===cur?' disabled':'')+'>'+c[1]+
+      (c[0]===cur?'<span class="cur">'+(isDraft?'已选':'当前')+'</span>':'')+
       '</button>'
     ).join('')+'</div>';
 }
@@ -4676,23 +4688,24 @@ function arcNo(it){
 function detailCoverHtml(it){
   /* 封面下方的「档案面」：A 方案的浅底信息块，用短值吃掉封面以下的余高。
      编号=类型+观看日期+当日序号，卷册取当前卷，观看取观看日期，三者都短。 */
-  const cat=CAT_ZH[arcCatOf(it)]||CAT_ZH[state.category]||'';
+  const isDraft=state.detailDraft&&state.detailItem&&String(it.id)===String(state.detailItem.id);
+  const cat=isDraft?(state.draftCat?CAT_ZH[state.draftCat]:'待选'):(CAT_ZH[arcCatOf(it)]||CAT_ZH[state.category]||'');
   const arcRow=(k,v,cls)=>'<div class="arc-row'+(cls?' '+cls:'')+'"><dt>'+k+'</dt><dd>'+esc(v||'—')+'</dd></div>';
   return (it.cover
       ? '<img class="big-cover" src="'+esc(it.cover)+'" alt="封面"/>'
       : '<div class="cover-none">无封面</div>')+
     '<div class="a-archive">'+
       '<dl>'+
-        arcRow('编号', arcNo(it), 'arc-code')+
-        arcRow('卷册', cat)+
+        arcRow('编号', isDraft?'保存后生成':arcNo(it), 'arc-code')+
+        arcRow('类型', cat)+
         arcRow('观看', it.watchDate||'—')+
       '</dl>'+
     '</div>'+
     '<div class="cover-acts">'+
       '<button class="btn tiny" data-action="pickCover" data-id="'+esc(it.id)+'">'+(it.cover?'换封面':'加封面')+'</button>'+
       (it.cover?'<button class="btn tiny" data-action="delCover" data-id="'+esc(it.id)+'">移除封面</button>':'')+
-      '<div class="move-wrap">'+
-        '<button class="foot-btn" data-action="moveOpen" aria-haspopup="true" aria-expanded="'+(state.moveOpen?'true':'false')+'">移至'+icon('chev')+'</button>'+
+      '<div class="move-wrap type-pick'+(state.detailDraft&&!state.draftCat?' need':'')+'">'+
+        '<button class="foot-btn" data-action="moveOpen" aria-haspopup="true" aria-expanded="'+(state.moveOpen?'true':'false')+'">类型'+icon('chev')+'</button>'+
         (state.moveOpen?moveMenuHtml(it):'')+
       '</div>'+
     '</div>'+
@@ -5155,9 +5168,9 @@ function onClick(e){
   const fv=e.target.closest('[data-pf]'); if(fv){beginFactEdit(fv);return;}
   const td=e.target.closest('td[data-field]');
   if(td){
-    if(td.dataset.field==='cover'){openDetail(td.dataset.id);return;}
-    if(td.dataset.field==='review'||td.dataset.field==='comment'){openWriter(td.dataset.id,td.dataset.field);return;}
-    beginEdit(td);return;
+    /* 列表只读：所有格点一下都进放映卡，编辑统一在卡里做（放映卡内有写作/作品信息入口）。
+       保留：行尾删除按钮、数字键快速评分、J/K 行光标（都走各自的 data-action / onDocKey）。 */
+    openDetail(td.dataset.id);return;
   }
 }
 function onDocKey(e){
@@ -5226,7 +5239,9 @@ function onInput(e){
   }
 }
 function switchCat(cat){
-  state.category=cat;state.detailItem=null;
+  if(cat==='all'){state.searchAll=true;}
+  else{state.searchAll=false;state.category=cat;}
+  state.detailItem=null;
   renderControls();renderSidebar();renderTable();renderStats();renderModals();paintEdge();
 }
 function doAction(a,btn){
@@ -5293,6 +5308,15 @@ function doAction(a,btn){
     case 'importApply': importApply(); break;
     case 'moveOpen': toggleMoveMenu(btn); break;
     case 'moveItem': moveItem(btn.dataset.id, btn.dataset.to); break;
+    case 'draftPickCat': {
+      /* draft 选类型：只记状态并局部刷新封面块，不落库（条目还没进 db） */
+      if(!state.detailDraft)break;
+      state.draftCat=btn.dataset.to;
+      state.moveOpen=false;
+      paintDetailCover();
+      setStatus('类型已选「'+CAT_ZH[state.draftCat]+'」· 填好点保存记录即写入该卷');
+      break;
+    }
     case 'reset': resetFilter(); break;
     case 'view': {
       const v=btn.dataset.value;
@@ -5630,14 +5654,17 @@ function commitEdit(td,id,field,raw){
 
 /* ---------- 数据操作 ---------- */
 function addRow(){
-  // 在「想看 / 在看」筛选下新增，默认继承当前状态，省得加完还要再点一次
-  cmdRun('新增条目',()=>{
-    state.db[currentListKey()].unshift(normalizeItem({
-      id:genId(), name:'新条目', recommend:0, status:state.filter.status||'watched'
-    }));
-  });
-  scheduleSave(); renderSidebar(); renderTable(); renderStats(); paintEdge();
-  setStatus('新加了一帧，点片名改成真名');
+  /* 新增条目直接开一张未落库的放映卡：先选类型、填内容，点「保存记录」才写入对应卷。
+     类型默认跟随当前卷；全卷视图下留空强制用户选。 */
+  const draft=normalizeItem({id:genId(),name:'新条目',recommend:0,status:state.filter.status||'watched'});
+  state.detailDraft=true;
+  state.draftCat=state.searchAll?'':state.category;
+  state.detailItem=draft;
+  state.moveOpen=false;
+  renderModals();
+  setStatus(state.draftCat
+    ?('新条目 · 类型默认「'+CAT_ZH[state.draftCat]+'」，可点类型改；填好点保存记录')
+    :'新条目 · 请先点「类型」选电影 / 剧集 / 综艺，再点保存记录');
 }
 /* 状态切换只改一个字段：按钮态就地切换，不重渲染整个放映卡（否则入场动画重播、滚动位置丢失） */
 function setItemStatus(id,st){
@@ -5750,7 +5777,7 @@ function toggleChip(type,val){
 function openDetail(id){state.detailItem=getItem(id);state.moveOpen=false;renderModals();}
 function closeModal(){
   if(restoreDupReturn())return;   /* 从重复片名提示点进来的卡：关掉就接回原流程 */
-  state.dashModal=null;state.detailItem=null;state.tagOpen=false;state.importOpen=false;state.moveOpen=false;state.trashOpen=false;state.importPreview=null;state.paste.open=false;writerReset();renderModals();
+  state.dashModal=null;state.detailItem=null;state.detailDraft=false;state.draftCat='';state.tagOpen=false;state.importOpen=false;state.moveOpen=false;state.trashOpen=false;state.importPreview=null;state.paste.open=false;writerReset();renderModals();
 }
 function addPresetTag(){
   const i=document.getElementById('tagInput');if(!i)return;
@@ -7977,6 +8004,17 @@ function flashSaved(){
 }
 function saveExtra(id){
   const it=getItem(id);if(!it)return;
+  if(state.detailDraft && state.detailItem && String(id)===String(state.detailItem.id)){
+    if(!state.draftCat){
+      setStatus('请先点「类型」选电影 / 剧集 / 综艺，再保存');
+      const pk=document.querySelector('#modals .card--detail .type-pick');
+      if(pk){pk.classList.add('need');setTimeout(()=>pk.classList.remove('need'),1500);}
+      return;
+    }
+    /* 类型已选：draft 转正式条目写进目标卷，随后照常收集字段保存 */
+    cmdRun('新增条目',()=>{ (state.db[LIST_KEY[state.draftCat]]||[]).unshift(it); });
+    state.detailDraft=false;
+  }
   const root=document.querySelector('#modals .ex-fold');if(!root)return;
   const txt=['name','originalName','channel','edition','place'];
   const num=['rewatch','episodeCur','episodeTotal'];
@@ -9209,14 +9247,10 @@ beginEdit=function(td){
   inp.addEventListener('blur',()=>{if(state.editLock===td)state.editLock=null;});
 };
 document.addEventListener('paste',function(e){
-  const t=e.target;
-  if(t&&(/^(INPUT|TEXTAREA)$/.test(t.tagName)||t.isContentEditable))return;
-  const td=t&&t.closest?t.closest('td[data-field]'):null;
-  const cd=e.clipboardData||window.clipboardData;
-  const text=cd?String(cd.getData('text')||''):'';
-  /* 单格文本也直接写入（以前只有多格 TSV 才响应）；封面格不参与文本粘贴，图片交给放映卡封面流程 */
-  if(!td||!text||td.dataset.field==='cover'||(typeof hasFiles==='function'&&hasFiles(e)))return;
-  e.preventDefault();pasteGrid(td,text);
+  /* 列表只读：表格单元格不再接受粘贴写入。
+     放映卡「Ctrl+V 加封面」走上面 bindCover 注册的 onDocPaste，与这里互不干扰；
+     输入框/写作页里的粘贴由浏览器原生处理，这里一概放行。 */
+  return;
 });
 
 /* ---------- 新动作 ---------- */

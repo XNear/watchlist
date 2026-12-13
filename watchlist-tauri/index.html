@@ -1136,6 +1136,9 @@ html.dark .bk-row .bk-btn[data-armed="1"]{background:rgba(255,99,53,.12);}
   font-family:var(--sans);font-size:11.5px;color:var(--ink-3);
   border-bottom:1.5px solid transparent;transition:color .12s,border-color .12s;}
 .stseg .st:hover{color:var(--ink-2);}
+/* 首尾状态贴住整排两侧：全部靠最左、末项靠最右，中间项仍居中；不可选（数量0）时同样贴边 */
+.stseg .st:first-child{align-items:flex-start;}
+.stseg .st:last-child{align-items:flex-end;}
 .stseg .st b{font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--ink-3);}
 .stseg .st[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--mark);}
 .stseg .st[aria-selected="true"] b{color:var(--mark);}

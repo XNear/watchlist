@@ -4770,6 +4770,8 @@ function beginFactEdit(dd){
   const input=document.createElement('input');
   input.type='text'; input.className='fact-input'; input.maxLength=120;
   input.value=orig;
+  /* 日期字段给格式提示，提交时统一规范成 YYYY-MM-DD */
+  if(field==='releaseDate'||field==='watchDate')input.title='支持 1995-10-25 / 1995.10.25 / 1995/10/25，保存时自动转成 1995-10-25';
   dd.textContent=''; dd.appendChild(input);
   input.focus(); input.select();
   let done=false;
@@ -4779,7 +4781,9 @@ function beginFactEdit(dd){
     /* 先拿原始输入比较：只点开不改时，不能让 normDuration 把「110分钟」悄悄改成「110」 */
     const raw=save?input.value.trim():null;
     if(raw!==null&&raw!==orig){
-      v=field==='duration'?normDuration(raw):raw;
+      v=field==='duration'?normDuration(raw)
+        :(field==='releaseDate'||field==='watchDate')?cleanDate(raw)
+        :raw;
       if(v!==orig){
         cmdRun('改「'+field+'」',()=>{it[field]=v;});
         scheduleSave();

@@ -379,14 +379,17 @@ setTimeout(async function(){
       'view='+state.view+' rows='+qa('#tableWrap tbody tr').length+' masks='+qa('#modals .mask').length);
     __e2e_key('Escape');
 
-    /* R07 多单元格粘贴 */
+    /* 列表只读：粘贴不再写入单元格，点单元格改为进放映卡 */
     const td=q('#tableWrap tbody tr td[data-field="name"]');
     if(td){
       const ev=new Event('paste',{bubbles:true,cancelable:true});
       Object.defineProperty(ev,'clipboardData',{value:{getData:()=>'E2E 新片名'}});
       td.dispatchEvent(ev);
-      ok('TSV/文本粘贴写入单元格',state.db.movieList.some(x=>x.name==='E2E 新片名'));
-    }else ok('TSV/文本粘贴写入单元格',false,'没有表格单元格');
+      ok('列表只读：粘贴不写入单元格',!state.db.movieList.some(x=>x.name==='E2E 新片名'));
+      __e2e_click('#tableWrap tbody tr td[data-field="name"]');
+      ok('列表只读：点单元格进放映卡',!!state.detailItem&&!!q('.card--detail'));
+      __e2e_key('Escape');
+    }else{ok('列表只读：粘贴不写入单元格',false,'没有表格单元格');ok('列表只读：点单元格进放映卡',false,'没有表格单元格');}
 
     /* R15 统计口径切换（在独立统计页里操作） */
     __e2e_click('[data-action="view"][data-value="stats"]');
@@ -900,7 +903,7 @@ setTimeout(async function(){
 
     /* ---- 全卷报头标题 ---- */
     state.searchAll=true;syncScopeBtn();
-    ok('全卷时报头标题显示「全部」',q('#mastTitle')&&q('#mastTitle').textContent==='全部',
+    ok('全卷时报头标题显示「全卷」',q('#mastTitle')&&q('#mastTitle').textContent==='全卷',
       q('#mastTitle')?q('#mastTitle').textContent:'no mastTitle');
     state.searchAll=false;syncScopeBtn();
     ok('关闭全卷后报头恢复卷名',q('#mastTitle').textContent===catName(),q('#mastTitle').textContent);

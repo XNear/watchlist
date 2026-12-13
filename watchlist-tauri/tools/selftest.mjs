@@ -245,6 +245,16 @@ ok('查重结果带观看日期/评分/观后感标记',
 ok('查重列表渲染出可点开的条目',dupRowsHtml(findNameDups('肖申克的救赎','a')).indexOf('data-action="dupOpen"')>=0);
 state.db=dupBak;
 
+/* ---------- 首次启动空清单 ---------- */
+const emptyBak=state.db;
+const edb=normalizeDb(emptyDb());
+eq('空库电影卷为空',edb.movieList.length,0);
+eq('空库剧集卷为空',edb.dramaList.length,0);
+eq('空库综艺卷为空',edb.varietyList.length,0);
+ok('空库无演示片残留',!/流浪地球|奥本海默|漫长的季节|十三邀/.test(JSON.stringify(edb)));
+eq('空库带 schema v3',edb.schemaVersion,3);
+state.db=emptyBak;
+
 globalThis.__RESULT__=R;
 `;
 

@@ -2454,14 +2454,9 @@ function starsHtml(score){
 }
 const defaultPresetTags=["科幻","悬疑","剧情","喜剧","动作","爱情","灾难","传记","纪实","访谈","家庭","动画","惊悚","犯罪"];
 
-const demoData={movieList:[
-  {id:genId(),name:"流浪地球2",director:"郭帆",cast:"吴京、刘德华",region:"中国大陆",tags:["科幻","灾难"],duration:"173分钟",releaseDate:"2023-01-22",watchDate:"2024-02-10",recommend:9,review:"国产科幻里程碑，宏大扎实",comment:""},
-  {id:genId(),name:"奥本海默",director:"诺兰",cast:"基里安·墨菲",region:"美国",tags:["传记","剧情"],duration:"180分钟",releaseDate:"2023-08-30",watchDate:"2024-03-01",recommend:9.5,review:"视听与叙事顶级",comment:""}
-],dramaList:[
-  {id:genId(),name:"漫长的季节",director:"辛爽",cast:"范伟、秦昊",region:"中国大陆",tags:["悬疑","家庭"],duration:"12",releaseDate:"2023-04-22",watchDate:"2024-01-05",recommend:9.8,review:"封神国产剧，后劲巨大",comment:""}
-],varietyList:[
-  {id:genId(),name:"十三邀",director:"",cast:"许知远",region:"中国大陆",tags:["访谈","纪实"],duration:"13",releaseDate:"2016-12-01",watchDate:"2024-04-01",recommend:8.5,review:"安静有深度的访谈综艺",comment:""}
-]};
+/* 首次启动用空清单：不再预置演示片，用户从零开始录入。
+   保留这个函数名只为兼容旧引用；返回三卷全空的合法库结构。 */
+function emptyDb(){return {movieList:[],dramaList:[],varietyList:[],schemaVersion:SCHEMA_VERSION};}
 
 /* 集数一律存纯数字：只写季数（如「3季」）不是集数、直接丢弃；「47集」→「47」；
    电影片长「103分钟」和已经是纯数字的值原样保留。所有数据入口共用这一处。 */
@@ -2871,9 +2866,9 @@ function renderShell(){
           '<button class="v-btn v-btn--txt" id="statsBtn" data-action="view" data-value="stats" aria-selected="false" title="数据统计（独立页）" aria-label="数据统计">'+icon('chart')+'数据统计</button>'+
         '</span></div>'+
         '<div class="guide-bar" id="guideBar" role="note" aria-label="首次使用导览">'+
-          '<b>初次使用？</b><span>试试这三处：</span>'+
+          '<b>初次使用？</b><span>从这几处开始：</span>'+
+          '<button type="button" class="btn tiny" data-action="add" title="新建一条观影记录">新增条目</button>'+
           '<button type="button" class="btn tiny" data-action="guideVol" title="切到剧集卷，看看三卷怎么分">三卷清单</button>'+
-          '<button type="button" class="btn tiny" data-action="guideDetail" title="打开一部示例片子的放映卡">放映卡</button>'+
           '<button type="button" class="btn tiny" data-action="guideStats" title="打开数据统计看板">统计看板</button>'+
           '<button type="button" class="btn tiny" data-action="guideRandom" title="从清单里随机挑一部">随机选片</button>'+
           '<button type="button" class="btn tiny ghost guide-x" data-action="guideClose" aria-label="关闭首次导览" title="关闭，之后不再显示">×</button>'+
@@ -3049,7 +3044,7 @@ function renderSidebar(){
     '<div class="rail-foot">'+
       '<button class="rail-link" data-action="reset">'+icon('rotate')+'<span>清除筛选</span></button>'+
       '<button class="rail-link" data-action="tagmanage">'+icon('tags')+'<span>预设标签</span></button>'+
-      '<button class="rail-link danger" data-action="clear">'+icon('trash')+'<span>清空本卷</span></button>'+
+      '<button class="rail-link danger" data-action="clear">'+icon('trash')+'<span>'+(state.searchAll?'清空全卷':'清空本卷')+'</span></button>'+
     '</div>';
 }
 /* ---------- 单元格 ---------- */
@@ -5014,7 +5009,10 @@ function renderModals(){
   if(state.confirmDel){
     const c=state.confirmDel;
     let kicker,title,desc;
-    if(c.mode==='clear'){
+    if(c.mode==='clearAll'){
+      kicker='清空确认'; title='全卷 · 共 '+c.count+' 条';
+      desc='将清空<b>电影 / 剧集 / 综艺三卷全部</b> <b>'+c.count+'</b> 条记录。删除后可在顶栏「回收站」恢复，或按 Ctrl+Z / 点底部「撤销」。';
+    }else if(c.mode==='clear'){
       kicker='清空确认'; title=esc(CAT_ZH[c.cat]+'卷');
       desc='将清空「<b>'+esc(CAT_ZH[c.cat])+'</b>」卷全部 <b>'+c.count+'</b> 条记录。删除后可在顶栏「回收站」恢复，或按 Ctrl+Z / 点底部「撤销」。';
     }else if(c.mode==='batch'){
@@ -5695,11 +5693,21 @@ function openDelConfirm(id){
 }
 /* 清空整卷：同样走同风格确认弹窗，撤销可整卷恢复 */
 function openClearConfirm(){
-  const key=currentListKey();
-  const n=state.db[key].length;
-  if(!n)return;
   state.detailItem=null;
-  state.confirmDel={mode:'clear',key,cat:state.category,count:n,snapshot:state.db[key].slice()};
+  if(state.searchAll){
+    /* 全卷视图：一次清空三卷全部条目（看到多少清多少） */
+    const keys=['movieList','dramaList','varietyList'];
+    const items=[];
+    keys.forEach(k=>(state.db[k]||[]).forEach(it=>items.push({key:k,item:it})));
+    const n=items.length;
+    if(!n){setStatus('三卷都是空的，没有可清空的条目');return;}
+    state.confirmDel={mode:'clearAll',count:n,items};
+  }else{
+    const key=currentListKey();
+    const n=state.db[key].length;
+    if(!n){setStatus('本卷已经是空的');return;}
+    state.confirmDel={mode:'clear',key,cat:state.category,count:n,snapshot:state.db[key].slice()};
+  }
   renderModals();
 }
 /* 确认后执行：单条删除或清空整卷，二者都给 6 秒撤销 */
@@ -5723,6 +5731,14 @@ function runConfirm(){
     });
     state.sel=[];
     msg='已把 '+c.count+' 项移到回收站';
+  }else if(c.mode==='clearAll'){
+    cmd=cmdRun('清空全卷（'+c.count+' 条）',()=>{
+      c.items.forEach(({key,item})=>{
+        const at=state.db[key].findIndex(x=>x.id===item.id);
+        if(at>=0){const it=state.db[key].splice(at,1)[0];trashAdd(it,key,at,'清空全卷');}
+      });
+    });
+    msg='已把三卷全部 '+c.count+' 条移到回收站';
   }else if(c.mode==='clear'){
     const key=c.key;
     cmd=cmdRun('清空'+CAT_ZH[c.cat]+'卷',()=>{
@@ -6723,7 +6739,7 @@ function bindChrome(){
 }
 
 async function init(){
-  state.db=normalizeDb(demoData);
+  state.db=normalizeDb(emptyDb());
   renderShell();bindChrome();renderAll();paintEdge();paintSort();
   // 桌面版：从 Tauri 后端读取本地清单；非桌面环境（纯浏览器预览）则用示例数据。
   try{
@@ -6751,7 +6767,7 @@ async function init(){
         // 老数据：把内嵌在 json 里的 base64 封面一次性搬到 covers/ 文件夹
         await migrateCovers();
       }else{
-        setStatus('首次启动，已放入示例清单（点任意单元格即可开始记录）');
+        setStatus('首次启动，清单是空的 · 点「新增条目」开始记录');
         /* 首次导览：只在示例清单场景出现，关掉后写 LS 不再弹，不写 DB */
         if(LS.get('watchlist-guide-done')!=='1'){
           const bar=document.getElementById('guideBar');
@@ -9291,7 +9307,7 @@ doAction=function(a,btn){
     case 'guideDetail': {
       const it=currentList()[0]||allItems()[0];
       doAction('guideClose');
-      if(!it){setStatus('示例清单里还没有条目');return;}
+      if(!it){setStatus('清单里还没有条目，先点「新增条目」吧');return;}
       openDetail(it.id);
       return;
     }

@@ -2197,8 +2197,10 @@ html.dark #statsPage .st-card::before{content:none;}
   #statsPage .tab.mute::after { content:"（空）"; font-size:10px; color:var(--st-text-dim); }
   #statsPage .tab.mute:hover { color:var(--st-text); border-style:solid; border-color:var(--st-gold); }
   #statsPage .tab-body { min-height:196px; padding-top:16px; }
-  /* 空态容器由 tabindex=-1/role=status 接管焦点：用 token 描边替代 UA 黑框 */
-  #statsPage .tab-body:focus { outline:2px solid var(--accent); outline-offset:2px; border-radius:2px; }
+  /* 空态容器由 tabindex=-1/role=status 接管焦点：用 token 描边替代 UA 黑框。
+     只用 :focus-visible（键盘导航）——鼠标点空 Tab 时 dashSetTab 会 programmatic focus，
+     若用 :focus 会立即亮出 accent 红框压住下方 Tab 按钮；键盘仍保留焦点提示。 */
+  #statsPage .tab-body:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:2px; }
 
   #statsPage .genre-row { display:flex; align-items:center; gap:10px; margin-bottom:13px; cursor:pointer; border-radius:8px; padding:2px 4px; transition:background .18s ease; }
   #statsPage .genre-row:hover { background:var(--hover-wash); }

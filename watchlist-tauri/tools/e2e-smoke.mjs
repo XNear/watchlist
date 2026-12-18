@@ -877,7 +877,7 @@ setTimeout(async function(){
     const baseFs=dirTxt?fnt(dirTxt):13;
     ok('字号统一/导演基准13px',baseFs===13,'base='+baseFs);
     ['tags','duration','releaseDate','watchDate','recommend'].forEach(f=>{
-      const el=q('#tableWrap tbody tr td[data-field="'+f+'"] .'+({tags:'tag'}[f]||'num'));
+      const el=q('#tableWrap tbody tr td[data-field="'+f+'"] .'+({tags:'clamp'}[f]||'num'));
       ok('字号统一/'+f+'与导演一致',!!el&&fnt(el)===baseFs,el?fnt(el)+'px':'no el');
     });
     ok('字号统一/片名仍16.5px',fnt(q('#tableWrap tbody tr td.c-name'))===16.5);

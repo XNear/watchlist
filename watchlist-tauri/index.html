@@ -692,7 +692,6 @@ td.c-name{
   padding-left:3px!important;padding-right:3px!important;}
 .c-mid{text-align:center!important;}
 td.c-prose{font-family:var(--serif);font-size:13px;line-height:1.72;}
-.tagwrap{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
 /* 操作列：两个 24px 按钮并排，收紧左右内边距避免溢出；宽度可调（默认 68 / 最小 56） */
 .c-ops{white-space:nowrap;text-align:center;padding-left:4px!important;padding-right:4px!important;}
 /* 「操作」列钉在右边：横向滚动时打开放映卡的入口永远够得着 */
@@ -2638,13 +2637,7 @@ html.dark #statsPage .st-card::before{content:none;}
   .sheet-table tbody tr:hover td.c-idx,
   .sheet-table tbody tr:hover td.c-cover,
   .sheet-table tbody tr:hover td.c-name{background:var(--accent-soft);}
-  /* 题材：下划线文字 → 低饱和 pill，保留 .tag 13px 字号 */
-  .sheet-table .tag.genre-pill{
-    display:inline-flex;align-items:center;height:19px;padding:0 6px;
-    border:1px solid var(--line);border-radius:999px;
-    background:var(--panel-2);color:var(--ink-2);
-    border-bottom:1px solid var(--line);margin-right:4px;
-  }
+  /* 题材：与导演/主演同款纯文字两行截断（.clamp.c2），长标签可折行不越列 */
   /* 评分：蜡笔圈 → 三档徽章。高分用主题浅底+主色字（非警示红），
      中分中性、低分弱化；数字仍是 .num 13px。 */
   .sheet-table .num.score-badge{
@@ -3607,7 +3600,7 @@ function cellDisplay(field,item){
     case 'director': return one(item.director);
     case 'cast': return one(item.cast);
     case 'region': return one(item.region);
-    case 'tags': return item.tags.length?'<span class="tagwrap">'+item.tags.map(t=>'<span class="tag genre-pill">'+hl(t)+'</span>').join('')+'</span>':'<span class="ph">—</span>';
+    case 'tags': return one(item.tags.join(' / '));
     case 'duration': return item.duration?'<span class="num">'+hl(item.duration)+'</span>':'<span class="ph">—</span>';
     case 'releaseDate': return item.releaseDate?'<span class="num">'+hl(item.releaseDate)+'</span>':'<span class="ph">—</span>';
     case 'watchDate': return item.watchDate?'<span class="num">'+hl(item.watchDate)+'</span>':'<span class="ph">—</span>';

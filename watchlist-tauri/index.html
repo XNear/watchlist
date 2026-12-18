@@ -2204,6 +2204,11 @@ html.dark #statsPage .st-card::before{content:none;}
 
   #statsPage .genre-row { display:flex; align-items:center; gap:10px; margin-bottom:13px; cursor:pointer; border-radius:8px; padding:2px 4px; transition:background .18s ease; }
   #statsPage .genre-row:hover { background:var(--hover-wash); }
+  /* 补算维度的只读条形：不可钻取，去掉手型光标与 hover 高亮 */
+  #statsPage .genre-row.static-row { cursor:default; }
+  #statsPage .genre-row.static-row:hover { background:transparent; }
+  /* 补算维度标签比题材名长（如「高于豆瓣 1 分及以上」），固定 40px 会折行 */
+  #statsPage .genre-row.static-row .genre-name { width:auto; min-width:40px; white-space:nowrap; }
   #statsPage .genre-name { width:40px; flex:none; font-size:12.5px; color:var(--st-text-dim); }
   #statsPage .genre-track { flex:1; height:7px; border-radius:99px; background:var(--track); overflow:hidden; }
   #statsPage .genre-fill { display:block; width:0; height:100%; border-radius:99px; background:var(--bar-fill); animation:growW .9s cubic-bezier(.2,.8,.3,1) both; transform-origin:left; }
@@ -8985,8 +8990,34 @@ function dashData(ds){
   const byDate=new Map();
   list.forEach(it=>{const d=String(it.watchDate||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(d))byDate.set(d,(byDate.get(d)||0)+1);});
   const activeDays=[...byDate.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,3).map(([date,count])=>({date,count}));
+  /* 原 4 个占位维度补算：分项评分 / 评分−豆瓣分 / 状态 / 重看。
+     只从既有字段派生，不改数据结构；空值不记入均值，全空时如实呈现空态。 */
+  const subKeys=[['script','剧本'],['acting','表演'],['visual','影像'],['music','音乐']];
+  const subItems=list.filter(it=>subKeys.some(k=>num(it.scores&&it.scores[k[0]])>0));
+  const subscores=subKeys.map(([key,name])=>{
+    const vals=subItems.map(it=>num(it.scores[key])).filter(v=>v>0);
+    return {key,name,avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0,count:vals.length};
+  });
+  const diffItems=list.filter(it=>num(it.recommend)>0&&num(it.douban)>0)
+    .map(it=>({it,d:num(it.recommend)-num(it.douban)}));
+  const doubanDiff={count:diffItems.length,
+    avg:diffItems.length?diffItems.reduce((s,x)=>s+x.d,0)/diffItems.length:0,
+    buckets:[
+      {label:'高于豆瓣 1 分及以上',cls:'high',test:d=>d>=1},
+      {label:'略高 0.1–0.9 分',cls:'mid',test:d=>d>0&&d<1},
+      {label:'持平',cls:'mid',test:d=>d===0},
+      {label:'略低 0.1–0.9 分',cls:'low',test:d=>d<0&&d>-1},
+      {label:'低于豆瓣 1 分及以上',cls:'low',test:d=>d<=-1}
+    ].map(b=>({label:b.label,cls:b.cls,v:diffItems.filter(x=>b.test(x.d)).length}))};
+  const statusDist=[['watched','看过'],['watching','在看'],['wish','想看'],['dropped','弃剧']]
+    .map(([key,name])=>({key,name,v:list.filter(it=>statusOf(it)===key).length})).filter(x=>x.v>0);
+  const rewatchDist={count:list.filter(it=>num(it.rewatch)>0).length,
+    buckets:[
+      {label:'未标记（0 次）',test:n=>n===0},{label:'1 次',test:n=>n===1},
+      {label:'2 次',test:n=>n===2},{label:'≥3 次',test:n=>n>=3}
+    ].map(b=>({label:b.label,v:list.filter(it=>b.test(num(it.rewatch))).length}))};
   return {N,types, rated:rated.length, avg, score8, ratings, totalMinutes, totalHours, avgMovie,
-    scoreDist, activeDays,
+    scoreDist, activeDays, subscores, doubanDiff, statusDist, rewatchDist,
     peak, yearly, dateMin, dateMax, genres, regions, regionFilled, topRated, last12,
     heat:heat.strings, maxHeat:heat.max, heatDays:heat.days, heatWeeks:heat.weeks,
     wdTop:wdNames[wdTop], wdCount:wdCount[wdTop], streak:best, wish, top1,
@@ -9093,7 +9124,7 @@ function dashSkeleton(D){
   '</section>';
 }
 function dashTabsHtml(){
-  const order=[['genre','题材',0],['region','地区',0],['year','年代',0],['subscore','分项评分',1],['douban','评分−豆瓣分',1],['status','状态',1],['runtime','片长',0],['rewatch','重看',1]];
+  const order=[['genre','题材',0],['region','地区',0],['year','年代',0],['subscore','分项评分',0],['douban','评分−豆瓣分',0],['status','状态',0],['runtime','片长',0],['rewatch','重看',0]];
   return order.map(p=>'<button type="button" class="tab'+(p[2]?' mute':'')+(_dashTab===p[0]?' active':'')+
     '" data-action="dashTab" data-dim="'+p[0]+'" role="tab" aria-selected="'+(_dashTab===p[0])+'"'+
     (p[2]?' title="暂无数据" aria-label="'+p[1]+'，暂无数据"':'')+'>'+p[1]+'</button>').join('');
@@ -9142,19 +9173,45 @@ function dashTabHTML(kind,D){
       '<div class="fact"><div class="l">电影平均片长（估算）</div><div class="v">'+D.avgMovie+'<small>分钟</small></div></div>'+
       '</div><div class="note" style="margin-top:12px">仅计写明片长的条目；平均值＝累计片长 ÷ 电影部数，为展示用估算口径。</div>';
   }
-  const msg={subscore:'快照未提供分项评分字段，保留入口但不显示零值大数字。',
-    douban:'快照未提供豆瓣分字段，无法计算「我的评分 − 豆瓣分」。',
-    status:'当前口径未使用观看状态分布，待补录后再开放。',
-    rewatch:'当前数据没有重看 / 二刷字段，保留入口与文字占位。'}[kind]||'这个维度还没有数据。';
-  return '<div class="empty'+(kind==='rewatch'?' plain':'')+'"><strong>这个维度还没有数据</strong><p>'+msg+'</p></div>';
+  /* 以下 4 维由 dashData 从既有字段派生，复用条形/空态样式，不新增机制。
+     条形不带 data-action（不可钻取），用 static-row 去掉手型光标与 hover 高亮。 */
+  const bar=(name,val,max,unit,title)=>'<div class="genre-row static-row" title="'+esc(title)+'">'+
+    '<span class="genre-name">'+esc(name)+'</span>'+
+    '<span class="genre-track"><span class="genre-fill" style="width:'+(max?val/max*100:0).toFixed(1)+'%"></span></span>'+
+    '<span class="genre-val">'+val+unit+'</span></div>';
+  if(kind==='subscore'){
+    const filled=D.subscores.filter(s=>s.count);
+    if(!filled.length)return '<div class="empty plain"><strong>暂无分项评分</strong><p>当前口径没有填写过剧本 / 表演 / 影像 / 音乐分项，可在放映卡里补录。</p></div>';
+    const sample=Math.max.apply(null,D.subscores.map(s=>s.count));
+    return '<div class="note" style="margin-bottom:12px">按已填条目的分项均值统计，满分 10 分；未填的不计入。</div>'+
+      filled.map(s=>bar(s.name,s.avg.toFixed(1),10,'',s.name+' · 均值 '+s.avg.toFixed(1)+' 分 · '+s.count+' 条')).join('')+
+      '<div class="note" style="margin-top:10px">样本：'+sample+' 条填过分项。</div>';
+  }
+  if(kind==='douban'){
+    if(!D.doubanDiff.count)return '<div class="empty plain"><strong>暂无对照数据</strong><p>当前口径没有同时填写「我的评分」与豆瓣分的条目。</p></div>';
+    const buckets=D.doubanDiff.buckets,max=Math.max.apply(null,buckets.map(b=>b.v));
+    return '<div class="note" style="margin-bottom:12px">差值＝我的评分 − 豆瓣分；共 '+D.doubanDiff.count+' 条同时有两项评分，平均差 '+
+      (D.doubanDiff.avg>=0?'+':'')+D.doubanDiff.avg.toFixed(2)+' 分。</div>'+
+      buckets.map(b=>bar(b.label,b.v,max,' 条',b.label+' · '+b.v+' 条')).join('');
+  }
+  if(kind==='status'){
+    if(!D.statusDist.length)return '<div class="empty plain"><strong>暂无状态记录</strong><p>当前口径没有状态字段记录。</p></div>';
+    const max=Math.max.apply(null,D.statusDist.map(s=>s.v));
+    return '<div class="note" style="margin-bottom:12px">按观看状态计数，共 '+D.N+' 部；缺省状态按「看过」计（兼容旧数据）。</div>'+
+      D.statusDist.map(s=>bar(s.name,s.v,max,' 部',s.name+' · '+s.v+' 部')).join('');
+  }
+  if(kind==='rewatch'){
+    if(!D.rewatchDist.count)return '<div class="empty plain"><strong>暂无重看记录</strong><p>当前 '+D.N+' 部的重看次数都是 0，可在放映卡里补录二刷次数。</p></div>';
+    const buckets=D.rewatchDist.buckets.filter(b=>b.v>0),max=Math.max.apply(null,buckets.map(b=>b.v));
+    return '<div class="note" style="margin-bottom:12px">重看次数分布，共 '+D.rewatchDist.count+' 部标记过重看。</div>'+
+      buckets.map(b=>bar(b.label,b.v,max,' 部',b.label+' · '+b.v+' 部')).join('');
+  }
+  return '<div class="empty plain"><strong>这个维度还没有数据</strong></div>';
 }
 function renderDashTab(D){
   const host=document.getElementById('dashTabBody');if(!host)return;
   host.innerHTML=dashTabHTML(_dashTab,D);
-  if(['subscore','douban','status','rewatch'].includes(_dashTab)){
-    host.setAttribute('tabindex','-1');host.setAttribute('role','status');
-    host.setAttribute('aria-label',(_dashTabNames[_dashTab]||_dashTab)+'，暂无数据');
-  }else{host.removeAttribute('tabindex');host.removeAttribute('role');host.removeAttribute('aria-label');}
+  host.removeAttribute('tabindex');host.removeAttribute('role');host.removeAttribute('aria-label');
   const tag=document.getElementById('dashTabTag');
   if(tag)tag.textContent='8 个维度 · 当前显示「'+(_dashTabNames[_dashTab]||_dashTab)+'」';
 }
@@ -9339,9 +9396,6 @@ function dashSetTab(kind){
   renderDashTab(_dashData);
   const tag=document.getElementById('dashTabTag');
   if(tag)tag.textContent='8 个维度 · 当前显示「'+(_dashTabNames[kind]||kind)+'」';
-  if(['subscore','douban','status','rewatch'].includes(kind)){
-    const host=document.getElementById('dashTabBody');if(host&&host.focus)host.focus({preventScroll:true});
-  }
 }
 function dashSetTrend(view){
   _dashTrend=view==='year'?'year':'month';

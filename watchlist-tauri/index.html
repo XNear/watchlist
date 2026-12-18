@@ -2672,10 +2672,6 @@ html.dark #statsPage .st-card::before{content:none;}
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
     overflow:hidden;text-align:left;line-height:1.55;
   }
-  /* 单元格内容锁定在列宽内：列宽可拖，但题材多 pill / 长日期 / 带单位片长 / 评分徽章
-     不得溢出压到相邻列。窄则裁剪、拖宽则多显示；编辑态放开以便输入完整可见。 */
-  .sheet-table tbody td{overflow:hidden;}
-  .sheet-table tbody td.editing{overflow:visible;}
   /* 批量勾选：选中态改为浅底 + 主色勾，不用整块实心红 */
   .cell-check.on{background:var(--accent-soft);border-color:var(--accent);}
   .cell-check.on::after{border-color:var(--accent-ink);}
@@ -3611,7 +3607,7 @@ function cellDisplay(field,item){
     case 'director': return one(item.director);
     case 'cast': return one(item.cast);
     case 'region': return one(item.region);
-    case 'tags': return item.tags.length?item.tags.map(t=>'<span class="tag genre-pill">'+hl(t)+'</span>').join(''):'<span class="ph">—</span>';
+    case 'tags': return item.tags.length?'<span class="tagwrap">'+item.tags.map(t=>'<span class="tag genre-pill">'+hl(t)+'</span>').join('')+'</span>':'<span class="ph">—</span>';
     case 'duration': return item.duration?'<span class="num">'+hl(item.duration)+'</span>':'<span class="ph">—</span>';
     case 'releaseDate': return item.releaseDate?'<span class="num">'+hl(item.releaseDate)+'</span>':'<span class="ph">—</span>';
     case 'watchDate': return item.watchDate?'<span class="num">'+hl(item.watchDate)+'</span>':'<span class="ph">—</span>';

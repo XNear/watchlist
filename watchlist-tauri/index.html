@@ -2525,8 +2525,8 @@ html.dark #statsPage .st-card::before{content:none;}
   #statsPage .divider-v { width:1px; height:18px; background:var(--rule); }
   #statsPage .highlight-explainer { margin-left:auto; font-size:12px; color:var(--ink-2); }
 
-  /* 02 偏好 + 评分分布 */
-  #statsPage .pref-layout { display:grid; grid-template-columns:1.55fr 1fr; gap:14px; align-items:start; }
+  /* 02 偏好（含评分分布 Tab）：单列撑满整行，右侧不再留空 */
+  #statsPage .pref-layout { display:grid; grid-template-columns:1fr; gap:14px; align-items:start; }
   #statsPage .tab, html:not(.dark) #statsPage .tab {
     padding:4px 10px; border-radius:6px; font-size:12.5px; background:var(--sheet); color:var(--ink-2);
   }
@@ -8926,7 +8926,7 @@ function dashFoldBtn(key){
     ' aria-expanded="'+(!folded)+'" aria-label="'+(folded?'展开':'收起')+'本段详情" title="'+(folded?'展开':'收起')+'本段详情">'+
     icon(folded?'plus':'chev')+'</button>';
 }
-const _dashTabNames={genre:'题材',region:'地区',year:'年代',subscore:'分项评分',douban:'评分−豆瓣分',status:'状态',runtime:'片长',rewatch:'重看'};
+const _dashTabNames={genre:'题材',region:'地区',year:'年代',subscore:'分项评分',douban:'评分−豆瓣分',status:'状态',runtime:'片长',rewatch:'重看',scoreDist:'评分分布'};
 
 /* ---------- 数据适配：产品真数据 -> 看板数据 ---------- */
 function dashData(ds){
@@ -9087,15 +9087,9 @@ function dashSkeleton(D){
     '<span class="concl">评分区间 1 — 10 · 有评分记录 '+D.rated+' 条</span>'+dashFoldBtn('preference')+'</div>'+
     '<div class="sec-body'+( _dashFold.preference?' folded':'')+'"><div class="pref-layout">'+
       '<div class="card"><div class="card-head"><h2>偏好维度</h2>'+
-        '<span class="tag" id="dashTabTag">8 个维度 · 当前显示「题材」</span></div>'+
+        '<span class="tag" id="dashTabTag">9 个维度 · 当前显示「题材」</span></div>'+
         '<div class="tabs" id="dashTabs" role="tablist" aria-label="偏好维度">'+dashTabsHtml()+'</div>'+
         '<div class="tab-body" id="dashTabBody"></div></div>'+
-      '<div class="score-dist-card">'+
-        '<div class="score-dist-title"><span>评分分布</span><span class="dist-avg">均分 '+(D.avg?D.avg.toFixed(1):'—')+'</span></div>'+
-        '<p class="score-dist-sub">高分榜是 Top 6，均分被大量中低分拉低，两者并不矛盾。</p>'+
-        '<div class="histogram" id="scoreHist" role="img" aria-label="评分分布柱状图，横轴为我的评分区间（分），纵轴为条目数（部）"></div>'+
-        '<div class="dist-foot">≥8.5 分共 <strong>'+D.scoreDist[4].v+' 部</strong>；≤6.9 分共 <strong>'+(D.scoreDist[0].v+D.scoreDist[1].v)+' 部</strong>，因此均分落在 '+(D.avg?D.avg.toFixed(1):'—')+'。</div>'+
-      '</div>'+
     '</div></div></section>'+
   /* 03 时间轨迹（渐进披露：可收起，默认展开） */
   '<section><div class="sec-lead"><span class="num">03</span><h2>时间轨迹</h2>'+
@@ -9124,7 +9118,7 @@ function dashSkeleton(D){
   '</section>';
 }
 function dashTabsHtml(){
-  const order=[['genre','题材',0],['region','地区',0],['year','年代',0],['subscore','分项评分',0],['douban','评分−豆瓣分',0],['status','状态',0],['runtime','片长',0],['rewatch','重看',0]];
+  const order=[['genre','题材',0],['region','地区',0],['year','年代',0],['subscore','分项评分',0],['douban','评分−豆瓣分',0],['status','状态',0],['runtime','片长',0],['rewatch','重看',0],['scoreDist','评分分布',0]];
   return order.map(p=>'<button type="button" class="tab'+(p[2]?' mute':'')+(_dashTab===p[0]?' active':'')+
     '" data-action="dashTab" data-dim="'+p[0]+'" role="tab" aria-selected="'+(_dashTab===p[0])+'"'+
     (p[2]?' title="暂无数据" aria-label="'+p[1]+'，暂无数据"':'')+'>'+p[1]+'</button>').join('');
@@ -9206,14 +9200,21 @@ function dashTabHTML(kind,D){
     return '<div class="note" style="margin-bottom:12px">重看次数分布，共 '+D.rewatchDist.count+' 部标记过重看。</div>'+
       buckets.map(b=>bar(b.label,b.v,max,' 部',b.label+' · '+b.v+' 部')).join('');
   }
+  if(kind==='scoreDist'){
+    return '<div class="score-dist-title"><span>评分分布</span><span class="dist-avg">均分 '+(D.avg?D.avg.toFixed(1):'—')+'</span></div>'+
+      '<p class="score-dist-sub">高分榜是 Top 6，均分被大量中低分拉低，两者并不矛盾。</p>'+
+      '<div class="histogram" id="scoreHist" role="img" aria-label="评分分布柱状图，横轴为我的评分区间（分），纵轴为条目数（部）"></div>'+
+      '<div class="dist-foot">≥8.5 分共 <strong>'+D.scoreDist[4].v+' 部</strong>；≤6.9 分共 <strong>'+(D.scoreDist[0].v+D.scoreDist[1].v)+' 部</strong>，因此均分落在 '+(D.avg?D.avg.toFixed(1):'—')+'。</div>';
+  }
   return '<div class="empty plain"><strong>这个维度还没有数据</strong></div>';
 }
 function renderDashTab(D){
   const host=document.getElementById('dashTabBody');if(!host)return;
   host.innerHTML=dashTabHTML(_dashTab,D);
   host.removeAttribute('tabindex');host.removeAttribute('role');host.removeAttribute('aria-label');
+  if(_dashTab==='scoreDist')renderScoreHist(D);
   const tag=document.getElementById('dashTabTag');
-  if(tag)tag.textContent='8 个维度 · 当前显示「'+(_dashTabNames[_dashTab]||_dashTab)+'」';
+  if(tag)tag.textContent='9 个维度 · 当前显示「'+(_dashTabNames[_dashTab]||_dashTab)+'」';
 }
 
 /* ---------- 观看节奏柱状图（近12月 / 年度） ---------- */
@@ -9395,7 +9396,7 @@ function dashSetTab(kind){
   });
   renderDashTab(_dashData);
   const tag=document.getElementById('dashTabTag');
-  if(tag)tag.textContent='8 个维度 · 当前显示「'+(_dashTabNames[kind]||kind)+'」';
+  if(tag)tag.textContent='9 个维度 · 当前显示「'+(_dashTabNames[kind]||kind)+'」';
 }
 function dashSetTrend(view){
   _dashTrend=view==='year'?'year':'month';

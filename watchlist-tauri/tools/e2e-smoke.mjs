@@ -129,10 +129,11 @@ setTimeout(async function(){
     ok('高频题材/最高分 badge 条已替换印章',!q('#stats .stamp')&&!!q('#stats .highlights-row')&&
       qa('#stats .highlights-row .badge').length>=4&&qa('#stats .highlights-row .badge .star').length>=4&&
       getComputedStyle(q('#stats .highlights-row .badge .star')).color!=='transparent');
-    ok('评分分布直方图已呈现(旧明细表仍删)',!!q('#stats #scoreHist .hist-bar')&&!q('#stats #dashRatings'));
-    ok('偏好 Tab 8 个且无占位 mute',qa('#stats #dashTabs .tab').length===8&&
+    ok('评分分布已并入偏好维度Tab(右侧卡片已删)',!q('#stats .score-dist-card')&&
+      !!q('#stats #dashTabs .tab[data-dim="scoreDist"]')&&!q('#stats #dashRatings'));
+    ok('偏好 Tab 9 个且无占位 mute',qa('#stats #dashTabs .tab').length===9&&
       qa('#stats #dashTabs .tab.mute').length===0);
-    ok('8 个维度均可点击',qa('#stats #dashTabs .tab').every(el=>getComputedStyle(el).opacity==='1'&&!el.disabled));
+    ok('9 个维度均可点击',qa('#stats #dashTabs .tab').every(el=>getComputedStyle(el).opacity==='1'&&!el.disabled));
     ok('月度柱状/3周热力/高分榜齐全，洞察六格与明细表已删',
       qa('#stats #dashTrend .month-col').length===12&&qa('#stats #dashHeatmap .hm-cell').length===21&&
       qa('#stats #dashTop .top-row').length>0&&!q('#stats .insight')&&!q('#stats .tbl-wrap'));
@@ -219,6 +220,9 @@ setTimeout(async function(){
     __e2e_click('#stats #dashTabs .tab[data-dim="region"]');
     ok('偏好维度可切换',q('#stats #dashTabTag').textContent.includes('地区')&&
       q('#stats #dashTabBody').textContent!==pane0);
+    __e2e_click('#stats #dashTabs .tab[data-dim="scoreDist"]');
+    ok('评分分布Tab切出后直方图渲染',!!q('#stats #scoreHist .hist-bar')&&
+      q('#stats #dashTabTag').textContent.includes('评分分布'));
     __e2e_click('#stats #dashTabs .tab[data-dim="genre"]');
     ok('偏好维度可切回题材',q('#stats #dashTabTag').textContent.includes('题材'));
     const trendSvg0=q('#stats #dashTrend').innerHTML;

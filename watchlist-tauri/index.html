@@ -2642,7 +2642,7 @@ html.dark #statsPage .st-card::before{content:none;}
      中分中性、低分弱化；数字仍是 .num 13px。 */
   .sheet-table .num.score-badge{
     display:inline-flex;align-items:center;justify-content:center;
-    min-width:38px;height:22px;padding:0 7px;
+    min-width:38px;max-width:100%;box-sizing:border-box;height:22px;padding:0 7px;
     border:1px solid transparent;border-radius:999px;
     font-weight:700;letter-spacing:0;
   }
@@ -2659,6 +2659,9 @@ html.dark #statsPage .st-card::before{content:none;}
   }
   /* 日期数字：可商用等宽字体字宽略大于旧字体，收紧字距以维持默认列宽不溢出 */
   .sheet-table td.c-num{letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+  /* 片长/上映/观影列：与导演/题材同款两行截断，数字与日期允许任意字符折行，
+     拖窄后整段不越列压到相邻列（.num 类保留满足字号断言） */
+  .sheet-table td .num.clamp{word-break:break-all;white-space:normal;display:-webkit-box;line-height:1.5;}
   /* 观后感：左对齐、两行截断，不再居中漂浮 */
   .sheet-table td.c-prose{text-align:left;}
   .sheet-table td.c-prose .clamp.c2{
@@ -3601,9 +3604,9 @@ function cellDisplay(field,item){
     case 'cast': return one(item.cast);
     case 'region': return one(item.region);
     case 'tags': return one(item.tags.join(' / '));
-    case 'duration': return item.duration?'<span class="num">'+hl(item.duration)+'</span>':'<span class="ph">—</span>';
-    case 'releaseDate': return item.releaseDate?'<span class="num">'+hl(item.releaseDate)+'</span>':'<span class="ph">—</span>';
-    case 'watchDate': return item.watchDate?'<span class="num">'+hl(item.watchDate)+'</span>':'<span class="ph">—</span>';
+    case 'duration': return item.duration?'<span class="num clamp c2">'+hl(item.duration)+'</span>':'<span class="ph">—</span>';
+    case 'releaseDate': return item.releaseDate?'<span class="num clamp c2">'+hl(item.releaseDate)+'</span>':'<span class="ph">—</span>';
+    case 'watchDate': return item.watchDate?'<span class="num clamp c2">'+hl(item.watchDate)+'</span>':'<span class="ph">—</span>';
     case 'recommend': return item.recommend
       ? (function(){
           const hi=item.recommend>=KEEP_RECOMMEND, mid=!hi&&item.recommend>=7;

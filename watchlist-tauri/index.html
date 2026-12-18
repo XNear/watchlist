@@ -2642,7 +2642,7 @@ html.dark #statsPage .st-card::before{content:none;}
      中分中性、低分弱化；数字仍是 .num 13px。 */
   .sheet-table .num.score-badge{
     display:inline-flex;align-items:center;justify-content:center;
-    min-width:38px;max-width:100%;box-sizing:border-box;height:22px;padding:0 7px;
+    min-width:min(38px,100%);max-width:100%;box-sizing:border-box;height:22px;padding:0 7px;
     border:1px solid transparent;border-radius:999px;
     font-weight:700;letter-spacing:0;
   }
@@ -2662,6 +2662,13 @@ html.dark #statsPage .st-card::before{content:none;}
   /* 片长/上映/观影列：与导演/题材同款两行截断，数字与日期允许任意字符折行，
      拖窄后整段不越列压到相邻列（.num 类保留满足字号断言） */
   .sheet-table td .num.clamp{word-break:break-all;white-space:normal;display:-webkit-box;line-height:1.5;}
+  /* 评分徽章离右侧列分隔竖线太近（.c-num 的 padding:3px!important 所致），单独加大右内边距 */
+  .sheet-table tbody td[data-field="recommend"]{padding-right:10px!important;}
+  /* 名录内容字体统一：片长/上映/观影/评分原等宽(mono)、观后感原衬线(serif)，
+     与导演/主演/题材/地区的无衬线(sans)不一致；此处统一为 sans。
+     片名 serif 标题、序号 mono 编号、表头 mono 保持不动（非内容且 E2E 有断言）。 */
+  .sheet-table tbody td .num{font-family:var(--sans);}
+  .sheet-table tbody td.c-prose{font-family:var(--sans);}
   /* 观后感：左对齐、两行截断，不再居中漂浮 */
   .sheet-table td.c-prose{text-align:left;}
   .sheet-table td.c-prose .clamp.c2{

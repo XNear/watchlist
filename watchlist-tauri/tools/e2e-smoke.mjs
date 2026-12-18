@@ -106,14 +106,14 @@ setTimeout(async function(){
     /* ===== 卡片栅格看板（设计稿完整移植） ===== */
     __e2e_click('[data-action="view"][data-value="stats"]');
     ok('看板内 STATISTICS 视觉页头已删',!q('#stats .sd-head'));
-    ok('看板段数 5 段',qa('#stats section').length===5);
-    /* V1.8.1 酒红玫瑰出版风：近白微暖底、卡片铺满、印章/卷册分行、名录三卡纵向堆叠 */
-    ok('浅色统计页背景为近白微暖(非灰绿)',
-      getComputedStyle(q('#statsPage')).backgroundColor==='rgb(251, 250, 248)',
+    ok('看板段数 4 段（参考稿结构）',qa('#stats section').length===4);
+    /* 六套主题：统计页背景来自 --canvas，默认 t6 陶土暖纸白 */
+    ok('浅色统计页背景为主题画布色(t6=#F6F4EF)',
+      getComputedStyle(q('#statsPage')).backgroundColor==='rgb(246, 244, 239)',
       getComputedStyle(q('#statsPage')).backgroundColor);
     ok('看板卡片铺满整行(max-width 已解除)',
-      Math.abs(q('#stats .stamp-card').getBoundingClientRect().width-q('#stats section').getBoundingClientRect().width)<=2,
-      q('#stats .stamp-card').getBoundingClientRect().width+' vs '+q('#stats section').getBoundingClientRect().width);
+      Math.abs(q('#stats .highlights-row').getBoundingClientRect().width-q('#stats section').getBoundingClientRect().width)<=2,
+      q('#stats .highlights-row').getBoundingClientRect().width+' vs '+q('#stats section').getBoundingClientRect().width);
     ok('五星评分为恒黄(浅色不随酒红强调色走)',
       getComputedStyle(document.documentElement).getPropertyValue('--star').trim().toLowerCase()==='#dda503',
       getComputedStyle(document.documentElement).getPropertyValue('--star').trim());
@@ -126,38 +126,38 @@ setTimeout(async function(){
     ok('KPI 第4张年度峰值真算+动效标记',
       !!q('#stats .kpi.peak')&&!!q('#stats .kpi.peak [data-year]')&&
       Number(q('#stats .kpi.peak [data-year]').getAttribute('data-count'))>0);
-    ok('三枚最爱印章红星',qa('#stats .stamp').length===3&&qa('#stats .stamp .star').length===3&&
-      getComputedStyle(q('#stats .stamp .star')).color!=='transparent');
-    ok('我的评分分布卡已删',!q('#stats #dashRatings'));
+    ok('高频题材/最高分 badge 条已替换印章',!q('#stats .stamp')&&!!q('#stats .highlights-row')&&
+      qa('#stats .highlights-row .badge').length>=4&&qa('#stats .highlights-row .badge .star').length>=4&&
+      getComputedStyle(q('#stats .highlights-row .badge .star')).color!=='transparent');
+    ok('评分分布直方图已呈现(旧明细表仍删)',!!q('#stats #scoreHist .hist-bar')&&!q('#stats #dashRatings'));
     ok('偏好 Tab 8 个 + 空维度 mute',qa('#stats #dashTabs .tab').length===8&&
       qa('#stats #dashTabs .tab.mute').length>=2);
     ok('置灰 Tab 不降亮度且不禁用',
       qa('#stats #dashTabs .tab.mute').every(el=>getComputedStyle(el).opacity==='1'&&!el.disabled));
-    ok('折线/热力/高分榜齐全，洞察六格与明细表已删',
-      !!q('#stats #dashTrend path')&&qa('#stats #dashHeatmap .hm-cell').length===364&&
+    ok('月度柱状/3周热力/高分榜齐全，洞察六格与明细表已删',
+      qa('#stats #dashTrend .month-col').length===12&&qa('#stats #dashHeatmap .hm-cell').length===21&&
       qa('#stats #dashTop .top-row').length>0&&!q('#stats .insight')&&!q('#stats .tbl-wrap'));
     ok('观看节奏图尺寸收敛(高度≤220px)',
       q('#stats #dashTrend').getBoundingClientRect().height<=220,
       Math.round(q('#stats #dashTrend').getBoundingClientRect().height)+'px');
     const tr=q('#stats .trend-card').getBoundingClientRect(),hm=q('#stats .heat-card').getBoundingClientRect();
-    ok('折线与热力同行等分且顶底对齐',
-      Math.abs(tr.top-hm.top)<=1&&Math.abs(tr.bottom-hm.bottom)<=1&&Math.abs(tr.width-hm.width)<=1&&hm.left>=tr.right-1,
+    ok('柱状与热力按参考稿 1.45:1 同行且顶底对齐',
+      Math.abs(tr.top-hm.top)<=1&&Math.abs(tr.bottom-hm.bottom)<=1&&tr.width>hm.width&&hm.left>=tr.right-1,
       [tr.top,tr.bottom,tr.width,hm.top,hm.bottom,hm.width].map(Math.round).join('/'));
-    ok('52 周热力格在半宽卡内完整显示(不需横向滚动)',
+    ok('3 周迷你热力在半宽卡内完整显示(不需横向滚动)',
       q('#stats #dashHeatmap').getBoundingClientRect().width<=q('#stats .heatmap-scroll').clientWidth+2,
       Math.round(q('#stats #dashHeatmap').getBoundingClientRect().width)+' vs '+q('#stats .heatmap-scroll').clientWidth);
-    ok('热力格按卡宽铺满且为方格',
-      q('#stats #dashHeatmap').getBoundingClientRect().width>=q('#stats .heatmap-scroll').clientWidth-2&&
+    ok('迷你热力格为方格且活跃日期明细已渲染',
       Math.abs(qa('#stats #dashHeatmap .hm-cell')[0].getBoundingClientRect().width-
-        qa('#stats #dashHeatmap .hm-cell')[0].getBoundingClientRect().height)<=0.6);
+        qa('#stats #dashHeatmap .hm-cell')[0].getBoundingClientRect().height)<=0.6&&
+      qa('#stats .active-day-row').length>0);
     ok('热力图说明与双文案图例已删',!q('#stats .heat-card .note')&&!q('#stats .st-legend'));
-    const svg=q('#stats #dashTrend'),sr=svg.getBoundingClientRect();
-    const outText=[...svg.querySelectorAll('text')].filter(t=>{const r=t.getBoundingClientRect();
-      return r.left<sr.left-1||r.right>sr.right+1||r.top<sr.top-1||r.bottom>sr.bottom+1;});
-    ok('折线文字全部在图框内(无溢出/贴边误位)',outText.length===0,
-      outText.map(t=>t.textContent+'@'+Math.round(t.getBoundingClientRect().left)+','+Math.round(t.getBoundingClientRect().right)).join(' '));
-    ok('折线轴字不随卡宽放大(≤10px)',
-      [...svg.querySelectorAll('text')].every(t=>parseFloat(getComputedStyle(t).fontSize)<=10.5));
+    const bars=q('#stats #dashTrend'),br=bars.getBoundingClientRect();
+    const outBar=[...bars.querySelectorAll('.month-bar')].filter(b=>{const r=b.getBoundingClientRect();
+      return r.left<br.left-1||r.right>br.right+1||r.top<br.top-1||r.bottom>br.bottom+1;});
+    ok('柱状图柱体全部在图框内(无溢出)',outBar.length===0);
+    ok('节奏标签字号不放大(≤12px)',
+      [...bars.querySelectorAll('.month-label')].every(t=>parseFloat(getComputedStyle(t).fontSize)<=12));
     const rk=q('#stats #dashTop .top-row .rank');
     ok('高分榜序号不被全局 .rank 榜单样式挤偏',
       !!rk&&['flex','inline-flex'].indexOf(getComputedStyle(rk).display)>=0&&rk.getBoundingClientRect().width<=26&&
@@ -167,25 +167,51 @@ setTimeout(async function(){
       q('#statsPage').getBoundingClientRect().bottom<=q('#app').getBoundingClientRect().bottom+2,
       Math.round(q('#statsPage').getBoundingClientRect().bottom)+' vs '+Math.round(q('#app').getBoundingClientRect().bottom));
     ok('剧集进度已删除',!q('[data-action="statsDrill"][data-dim="episode"]'));
-    /* V1.8.1 双主题：切暗房是纯 CSS 级联，统计页 innerHTML 不变、token 换玫瑰 */
+    /* 六套主题 + 暗房：切主题/暗房是纯 CSS 级联，统计页 innerHTML 不变、token 重算 */
     const statsHtmlLight=q('#stats').innerHTML;
     const lightMark=getComputedStyle(q('#statsPage')).getPropertyValue('--mark').trim();
     document.documentElement.classList.add('dark');state.isDark=true;
     const darkMark=getComputedStyle(q('#statsPage')).getPropertyValue('--mark').trim();
     ok('主题切换统计页零重绘(innerHTML不变)',q('#stats').innerHTML===statsHtmlLight);
-    ok('暗房统计页 --mark 换橙红',
-      lightMark!==darkMark&&
-      (darkMark.toLowerCase().indexOf('255, 99, 53')>=0||darkMark.toLowerCase()==='#ff6335'),
+    ok('暗房 --mark 跟随当前主题提亮档(t6=#E08A6E)',
+      lightMark!==darkMark&&darkMark.toLowerCase()==='#e08a6e',
       lightMark+' -> '+darkMark);
-    ok('暗房印章星为橙红',
-      getComputedStyle(q('#stats .stamp .star')).color.indexOf('255, 99, 53')>=0,
-      getComputedStyle(q('#stats .stamp .star')).color);
+    ok('暗房 badge 星=主题提亮强调色(非警示红)',
+      getComputedStyle(q('#stats .highlights-row .badge .star')).color==='rgb(224, 138, 110)',
+      getComputedStyle(q('#stats .highlights-row .badge .star')).color);
     ok('五星评分暗房仍为黄(不随玫瑰强调色走)',
       getComputedStyle(document.documentElement).getPropertyValue('--star').trim().toLowerCase()==='#f5c451'&&
       getComputedStyle(q('#statsPage')).getPropertyValue('--star').trim().toLowerCase()==='#f5c451',
       getComputedStyle(document.documentElement).getPropertyValue('--star').trim());
     ok('浅色 KPI 顶部登记线',getComputedStyle(document.documentElement).getPropertyValue('--mark').trim().length>0);
     document.documentElement.classList.remove('dark');state.isDark=false;
+
+    /* 六套配色切换：切 data-theme 是纯 CSS 级联，统计页零重绘、强调/画布同步换 */
+    const markAt=()=>getComputedStyle(document.documentElement).getPropertyValue('--mark').trim().toLowerCase();
+    const bgAt=()=>getComputedStyle(q('#statsPage')).backgroundColor;
+    const t6mark=markAt(),t6bg=bgAt();
+    document.documentElement.setAttribute('data-theme','t1');
+    ok('切 t1 强调色换静谧蓝(#2f6feb)',markAt()==='#2f6feb',markAt());
+    ok('切 t1 统计页画布同步换冷白灰',bgAt()==='rgb(244, 246, 249)',bgAt());
+    ok('六套切换统计页零重绘',q('#stats').innerHTML===statsHtmlLight);
+    document.documentElement.setAttribute('data-theme','t4');
+    ok('切 t4 强调色换灰紫(#5e54c9)',markAt()==='#5e54c9',markAt());
+    document.documentElement.setAttribute('data-theme','t6');
+    ok('切回 t6 完全复原',markAt()===t6mark&&bgAt()===t6bg,markAt()+' / '+bgAt());
+    ok('配色按钮在顶栏存在',!!q('#paletteBtn')&&q('#paletteBtn').dataset.action==='paletteOpen');
+    /* 真实点击路径（曾漏测）：浮层挂 body、不在 #app 内，事件委托收不到 → 点配色项没反应。
+       这里走「点按钮弹浮层 → 点浮层配色项」完整链路，确保切换真的生效。 */
+    __e2e_click('#paletteBtn');
+    ok('点配色按钮弹出六项浮层',!!q('#palettePop')&&q('#palettePop').querySelectorAll('[data-action="setPalette"]').length===6);
+    __e2e_click('#palettePop [data-action="setPalette"][data-theme="t3"]');
+    ok('点浮层配色项真的切换主题',document.documentElement.getAttribute('data-theme')==='t3',
+      document.documentElement.getAttribute('data-theme'));
+    document.documentElement.setAttribute('data-theme','t6');
+    state.paletteOpen=false;const popNow=q('#palettePop');if(popNow)popNow.remove();
+    ok('六套 token 齐备(--dist-1..5/--danger 独立)',
+      ['--dist-1','--dist-2','--dist-3','--dist-4','--dist-5','--danger'].every(v=>
+        getComputedStyle(document.documentElement).getPropertyValue(v).trim().length>0));
+
     ok('口径控件靠标题行右侧',!!q('.stats-page-h #statsHdTools')&&
       q('.stats-page-h #statsHdTools').getBoundingClientRect().right<=
       q('.stats-page-h').getBoundingClientRect().right+2);
@@ -360,15 +386,29 @@ setTimeout(async function(){
     ok('保存更多记录',state.db.movieList[0].channel==='E2E 影院');
     ok('片名写回数据',state.db.movieList[0].name==='E2E 新片名');
     ok('顶部片名同步且未重建弹窗',q('.card--detail .card-title').textContent==='E2E 新片名'&&q('.card--detail .card-title')===titleNode);
-    /* 片名清空回退原名，不抹成空白 */
+    /* 片名清空：必填强提醒弹窗拦截（不再静默回退），数据保持不变 */
     const nameField2=q('[data-xf="name"]');
     if(nameField2)nameField2.value='  ';
     __e2e_click('[data-action="exSave"]');
-    ok('片名清空回退原名',state.db.movieList[0].name==='E2E 新片名');
+    ok('片名清空触发必填弹窗',!!state.requireAlert&&state.requireAlert.field==='name'&&!!q('.alert-mask .alert-badge'));
+    ok('片名清空未写入空值',state.db.movieList[0].name==='E2E 新片名');
+    doAction('requireAlertClose',{dataset:{}});
+    ok('必填弹窗可关闭且不再拦截',!state.requireAlert&&!q('.alert-mask'));
     /* 还原片名，避免影响后续用例 */
     const nameField3=q('[data-xf="name"]');
     if(nameField3)nameField3.value=origName;
     __e2e_click('[data-action="exSave"]');
+    /* 必填强提醒：全卷新增缺类型时也要弹窗拦截 */
+    const saBak=state.searchAll, draftBefore=state.db.movieList.length;
+    state.searchAll=true;addRow();renderModals();
+    ok('全卷新增默认无类型',state.draftCat==='');
+    const dnField=q('[data-xf="name"]');if(dnField)dnField.value='E2E 必填测试';
+    __e2e_click('[data-action="exSave"]');
+    ok('空类型触发必填弹窗',!!state.requireAlert&&state.requireAlert.field==='cat'&&!!q('.alert-card'));
+    ok('空类型拦截不落库',state.db.movieList.length===draftBefore);
+    doAction('requireAlertClose',{dataset:{}});
+    ok('空类型弹窗可关闭',!state.requireAlert);
+    state.searchAll=saBak;
     closeModal();
 
     /* R08 键盘流（表格视图下才有行）；先收掉前面遗留的面板 */
@@ -535,6 +575,18 @@ setTimeout(async function(){
       dramaIt.review='';                       // 还原
       state.search='';state.searchAll=false;state.category='movie';syncScopeBtn();renderTable();
       ok('关闭全卷后恢复只搜当前卷',filteredList().every(x=>state.db.movieList.indexOf(x)>=0));
+    }
+    /* ---- 侧栏地区/题材候选跟随卷册（综艺→全卷必须扩到三卷） ---- */
+    {
+      const railChips=t=>qa('#rail [data-filter-chip="'+t+'"]').map(b=>b.textContent);
+      __e2e_click('#rail .cat[data-tab="variety"]');
+      const vReg=railChips('region'),vTag=railChips('tags');
+      ok('综艺卷地区候选只含综艺卷',vReg.length>0&&vReg.indexOf('中国大陆')>=0&&vReg.indexOf('美国')<0,vReg.join('/'));
+      __e2e_click('#rail .cat[data-tab="all"]');
+      const aReg=railChips('region'),aTag=railChips('tags');
+      ok('切全卷后地区候选扩展到三卷',aReg.length>vReg.length&&aReg.indexOf('美国')>=0,aReg.join('/'));
+      ok('切全卷后题材候选扩展到三卷',aTag.length>vTag.length&&aTag.indexOf('悬疑')>=0,aTag.join('/'));
+      __e2e_click('#rail .cat[data-tab="movie"]');  // 复位当前卷
     }
     /* ---- 阶段一：内联搜索过滤 + 行光标快速评分 ---- */
     {

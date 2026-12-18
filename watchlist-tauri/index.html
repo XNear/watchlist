@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>观影清单 · 印样</title>
 <script>
-try{if(localStorage.getItem('watchlist-theme')==='dark'){document.documentElement.classList.add('dark');}}catch(e){}
+try{
+  var _t=localStorage.getItem('watchlist-palette');
+  if(_t&&/^t[1-6]$/.test(_t))document.documentElement.setAttribute('data-theme',_t);
+  if(localStorage.getItem('watchlist-theme')==='dark')document.documentElement.classList.add('dark');
+}catch(e){}
 </script>
 <style>
 /* ============================================================
@@ -13,74 +17,157 @@ try{if(localStorage.getItem('watchlist-theme')==='dark'){document.documentElemen
    概念：胶片接触印样摊在灯箱上。
    灯箱（light）为日间默认，暗房（dark）为夜间。
    全局强调色「酒红 / 玫瑰」——全应用统一，统计页同款。
+   ============================================================
+   主题架构（V2.0.9 六套配色）：
+   html[data-theme=t1..t6] 定义 5 组语义色板 token，:root 默认 t6（陶土）。
+   全应用色值 token（--ground/--sheet/--ink/--mark/--sel/--base-* ...）一律
+   派生自语义色板，215+ 处 var(--*) 引用自动跟随，业务代码零改动。
+   html.dark 为独立暗房：强调色跟随当前 data-theme 的 --accent-dark 提亮档。
+   五星恒黄（--star-yellow）独立于任何主题；红色（--danger）只留删除/警示。
    ============================================================ */
 :root{
-  --ground:#FBFAF8;          /* 近白微暖底（全应用统一） */
-  --sheet:#FFFFFF;           /* 纯白卡 */
-  --sheet-2:#F4F2ED;
-  --ink:#1C1A17;
-  --ink-2:#6A655D;
-  --ink-3:#A29D94;
-  --rule:#E9E5DD;
-  --rule-soft:rgba(28,26,23,.07);
-  --mark:#B83A14;            /* 酒红强调 */
+  /* 字体全部为开源可商用（SIL OFL / MIT / Bitstream Vera），零 Web Font、只用系统已装字体。
+     商业字体（雅黑/苹方/宋体/Consolas/SF Mono）仅作末位兜底，正常路径永不命中。 */
+  --sans:"Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC",SimSun,"Times New Roman",serif;
+  --mono:"Cascadia Mono","JetBrains Mono","Source Code Pro","DejaVu Sans Mono","SF Mono",Menlo,Consolas,monospace;
+  --num-font:var(--serif);       /* 统计页数字字体：浅 serif / 深 mono（统计页内覆盖） */
+
+  /* ---- 语义色板：默认 t6 暖纸白·低饱和陶土。切主题只换这 11 个 token ---- */
+  --canvas:#F6F4EF;          /* 主画布：极浅同色系灰，不黄不脏 */
+  --panel:#FFFFFF;           /* 侧栏/卡片：纯白，与画布仅一条细分隔线 */
+  --panel-2:#F0ECE3;         /* 次级底：表头、KPI 小底 */
+  --ink:#221E1B;             /* 主文字 */
+  --ink-2:#4B443E;           /* 次文字 */
+  --ink-3:#6E655C;           /* 弱文字 */
+  --line:#E2DCD0;            /* 边框：低对比，少用 */
+  --line-soft:rgba(34,30,27,.06);
+  --accent:#9E4A35;          /* 主题强调：低饱和陶土（非警告红） */
+  --accent-ink:#7D3524;      /* 强调色上的文字 */
+  --accent-soft:#F4E7E1;     /* 选中/激活的浅底 */
+  --accent-line:rgba(158,74,53,.40);
+  --bar:#5E564E;             /* 条形图：同家族中性色，不纯黑 */
+  --track:#EBE6DC;
+  /* 五档色阶：热力格 + 评分分布直方图共用，低→高 */
+  --dist-1:#DCD6CA; --dist-2:#C0B7A9; --dist-3:#A29585; --dist-4:#7F7264; --dist-5:#9E4A35;
+  --warm:#B07A3E;            /* 小面积暖点缀：星标/峰值 */
+  --danger:#B54737;          /* 删除/错误专用红，唯一红色语义 */
+  --shadow-sm:0 1px 2px rgba(34,30,27,.05);
+  --shadow-hover:0 3px 10px rgba(34,30,27,.09);
+
+  /* ---- 应用 token 派生自语义色板（此处即 t6 的解析值）---- */
+  --ground:var(--canvas);
+  --sheet:var(--panel);
+  --sheet-2:var(--panel-2);
+  --ink-1:var(--ink);
+  --rule:var(--line);
+  --rule-soft:var(--line-soft);
+  --mark:var(--accent);
+  --accent-dark:#E08A6E;  /* t6 暗房提亮档，主题块可覆盖 */
   --star-yellow:#DDA503;     /* 五星评分专用黄：不随主题强调色变化 */
   --star:var(--star-yellow); /* 星条实心：恒黄 */
-  --amber:#9C5A6B;           /* 玫瑰棕装饰 */
-  --sel:rgba(184,58,20,.07);
-  --sel-solid:#F7EDEA;
-  /* 条带（顶栏 / 底栏）：暖白相纸边 */
-  --base:#F4F2ED;
+  --amber:var(--warm);
+  --sel:var(--accent-soft);
+  --sel-solid:var(--accent-soft);
+  --base:var(--panel);
   --base-grad:linear-gradient(180deg,rgba(255,255,255,.50),transparent 72%);
-  --base-ink:#4A443C;          /* 条上主字 */
-  --base-ink-2:#756A5D;        /* 条上次要字：读数、按钮常态 */
-  --base-strong:#1C1A17;       /* 悬停后的字、品牌名 */
-  --base-line:rgba(28,26,23,.12);
-  --base-hover:rgba(28,26,23,.06);
-  --base-mark:#B83A14;         /* 条上的酒红：卷号、提示 */
-  --base-mark-soft:rgba(184,58,20,.10);
-  --base-mark-line:rgba(184,58,20,.42);
-  --perf:rgba(28,26,23,.24);   /* 齿孔：比条带深，才看得见 */
-  --base-close:#B83A14;
-  --win-edge:rgba(28,26,23,.13);
-  --shadow-pop:0 20px 56px rgba(28,20,24,.16),0 2px 8px rgba(28,20,24,.08);
-  --sans:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Source Han Sans SC",-apple-system,"Segoe UI",sans-serif;
-  --serif:"Source Han Serif SC","Noto Serif SC","Songti SC",SimSun,"Times New Roman",serif;
-  --mono:Consolas,"Cascadia Mono","SF Mono",Menlo,"DejaVu Sans Mono",monospace;
-  --num-font:var(--serif);       /* 统计页数字字体：浅 serif / 深 mono（统计页内覆盖） */
-  --star-red:#B83A14;            /* 三枚最爱印章的星：酒红 */
+  --base-ink:var(--ink-2);
+  --base-ink-2:var(--ink-3);
+  --base-strong:var(--ink);
+  --base-line:var(--line);
+  --base-hover:var(--accent-soft);
+  --base-mark:var(--accent);
+  --base-mark-soft:var(--accent-soft);
+  --base-mark-line:var(--accent-line);
+  --perf:rgba(34,30,27,.24);   /* 齿孔：比条带深，才看得见 */
+  --base-close:var(--danger);  /* 关闭窗口 hover 才是红色语义 */
+  --win-edge:rgba(34,30,27,.13);
+  --shadow-pop:0 20px 56px rgba(34,30,27,.16),0 2px 8px rgba(34,30,27,.08);
+  --star-red:var(--warm);        /* 印章星：暖点缀，非强调红 */
 }
+
+/* ---- 六套浅色主题：只覆盖语义色板，派生 token 自动重算 ---- */
+html[data-theme="t1"]{ /* 冷白灰 · 静谧蓝 */
+  --canvas:#F4F6F9; --panel:#FFFFFF; --panel-2:#EEF2F6;
+  --ink:#18212F; --ink-2:#44546A; --ink-3:#69798D;
+  --line:#DCE4EE; --line-soft:rgba(24,33,47,.06);
+  --accent:#2F6FEB; --accent-ink:#1D4ED8; --accent-soft:#EAF2FF; --accent-line:rgba(47,111,235,.40);
+  --accent-dark:#7FA9FF;
+  --bar:#4A6FA5; --track:#E8EEF6; --dist-1:#D5DFEA; --dist-2:#AABCCF; --dist-3:#7F9BB8; --dist-4:#4E78B8; --dist-5:#2F6FEB; --warm:#C27A2C; --danger:#D64545;
+  --shadow-sm:0 1px 2px rgba(24,33,47,.05); --shadow-hover:0 3px 10px rgba(24,33,47,.08);
+}
+html[data-theme="t2"]{ /* 温润白 · 松石青 */
+  --canvas:#F3F6F4; --panel:#FFFFFF; --panel-2:#EBF1ED;
+  --ink:#172520; --ink-2:#40564E; --ink-3:#637971;
+  --line:#D6E2DA; --line-soft:rgba(23,37,32,.06);
+  --accent:#2A7A64; --accent-ink:#1D5C4A; --accent-soft:#E3F2EC; --accent-line:rgba(42,122,100,.40);
+  --accent-dark:#5CC7A8;
+  --bar:#3F7062; --track:#E3EDE7; --dist-1:#D3DFD9; --dist-2:#A8C1B8; --dist-3:#7FA497; --dist-4:#528676; --dist-5:#2A7A64; --warm:#B57826; --danger:#C64B40;
+  --shadow-sm:0 1px 2px rgba(23,37,32,.05); --shadow-hover:0 3px 10px rgba(23,37,32,.08);
+}
+html[data-theme="t3"]{ /* 暖灰 · 靛蓝 */
+  --canvas:#F5F4F1; --panel:#FFFFFF; --panel-2:#ECEAE5;
+  --ink:#1F242A; --ink-2:#4C5561; --ink-3:#6F7883;
+  --line:#DDD9D0; --line-soft:rgba(31,36,42,.06);
+  --accent:#3A5A78; --accent-ink:#27465F; --accent-soft:#E8F0F6; --accent-line:rgba(58,90,120,.40);
+  --accent-dark:#7C9DC0;
+  --bar:#4D657A; --track:#E7E4DE; --dist-1:#D6D1C8; --dist-2:#B4BAC0; --dist-3:#8D9BA8; --dist-4:#5E788E; --dist-5:#3A5A78; --warm:#B8713D; --danger:#C44B3D;
+  --shadow-sm:0 1px 2px rgba(31,36,42,.05); --shadow-hover:0 3px 10px rgba(31,36,42,.08);
+}
+html[data-theme="t4"]{ /* 石墨白 · 灰紫 */
+  --canvas:#F5F4F8; --panel:#FFFFFF; --panel-2:#EFECF5;
+  --ink:#1E1B26; --ink-2:#504A5F; --ink-3:#756E84;
+  --line:#E0DCE9; --line-soft:rgba(30,27,38,.06);
+  --accent:#5E54C9; --accent-ink:#473DA8; --accent-soft:#EEECFC; --accent-line:rgba(94,84,201,.40);
+  --accent-dark:#A69DF5;
+  --bar:#5F587B; --track:#ECEAF1; --dist-1:#D8D4E0; --dist-2:#B1ABC1; --dist-3:#8E86A5; --dist-4:#6D64B2; --dist-5:#5E54C9; --warm:#B37444; --danger:#D14B58;
+  --shadow-sm:0 1px 2px rgba(30,27,38,.05); --shadow-hover:0 3px 10px rgba(30,27,38,.08);
+}
+html[data-theme="t5"]{ /* 浅石青 · 深海青 */
+  --canvas:#F2F5F6; --panel:#FFFFFF; --panel-2:#E8EFF1;
+  --ink:#142328; --ink-2:#405860; --ink-3:#647D85;
+  --line:#D1DFE3; --line-soft:rgba(20,35,40,.06);
+  --accent:#1F7A8C; --accent-ink:#155F6E; --accent-soft:#E1F2F5; --accent-line:rgba(31,122,140,.40);
+  --accent-dark:#5CC3D4;
+  --bar:#3C707B; --track:#E2ECEF; --dist-1:#D1DCE0; --dist-2:#A7BFC5; --dist-3:#7B9FA7; --dist-4:#4B808C; --dist-5:#1F7A8C; --warm:#B77736; --danger:#C94E46;
+  --shadow-sm:0 1px 2px rgba(20,35,40,.05); --shadow-hover:0 3px 10px rgba(20,35,40,.08);
+}
+/* t6 陶土即 :root 默认值，无需重复覆盖 */
+
+/* ---- 暗房：中性炭底 + 提亮强调，强调色跟随当前主题 ---- */
 html.dark{
-  --ground:#121110;
-  --sheet:#1A1918;
-  --sheet-2:#232120;
-  --ink:#F2EEE7;
-  --ink-2:#B5ADA0;
-  --ink-3:#857D71;
-  --rule:#332F2C;
-  --rule-soft:rgba(245,240,232,.08);
-  --mark:#FF6335;            /* 玫瑰强调（全应用统一） */
-  --star-yellow:#F5C451;     /* 五星评分专用黄：深底提亮，不随玫瑰强调色变化 */
-  --star:var(--star-yellow); /* 星条实心：恒黄 */
-  --amber:#C995A0;
-  --sel:rgba(255,99,53,.10);
-  --sel-solid:#30221C;
+  --canvas:#141312; --panel:#1C1A18; --panel-2:#25221F;
+  --ink:#F2EEE7; --ink-2:#B5ADA0; --ink-3:#958D80; /* P2 弱文字提亮：panel 5.29:1 / panel-2 4.82:1，达正文 AA */
+  --line:#332F2C; --line-soft:rgba(245,240,232,.08);
+  --accent:var(--accent-dark,#E08A6E); --accent-ink:var(--accent-dark,#E08A6E);
+  --accent-soft:rgba(224,138,110,.16); --accent-line:rgba(224,138,110,.46);
+  --bar:#C4BDB2; --track:rgba(245,240,232,.07);
+  --dist-1:#26262A; --dist-2:#41414A; --dist-3:#61616E; --dist-4:#8A8A99; --dist-5:var(--accent);
+  --warm:#D9A45C; --danger:#E4695C;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow-hover:0 3px 10px rgba(0,0,0,.4);
+
+  --ground:var(--canvas); --sheet:var(--panel); --sheet-2:var(--panel-2);
+  --ink-1:var(--ink); --rule:var(--line); --rule-soft:var(--line-soft);
+  --mark:var(--accent);
+  --star-yellow:#F5C451; --star:var(--star-yellow);
+  --amber:var(--warm); --sel:var(--accent-soft); --sel-solid:var(--accent-soft);
   --base:#0E0C0B;
   --base-grad:linear-gradient(180deg,rgba(255,255,255,.035),transparent 70%);
-  --base-ink:#E0D4C6;
-  --base-ink-2:rgba(245,240,232,.58);
-  --base-strong:#F2EEE7;
-  --base-line:rgba(245,240,232,.16);
-  --base-hover:rgba(245,240,232,.10);
-  --base-mark:#FF6335;
-  --base-mark-soft:rgba(255,99,53,.16);
-  --base-mark-line:rgba(255,99,53,.46);
-  --perf:rgba(245,240,232,.16);
-  --base-close:#FF6335;
+  --base-ink:var(--ink-2); --base-ink-2:rgba(245,240,232,.58); --base-strong:var(--ink);
+  --base-line:rgba(245,240,232,.16); --base-hover:rgba(245,240,232,.10);
+  --base-mark:var(--accent); --base-mark-soft:var(--accent-soft); --base-mark-line:var(--accent-line);
+  --perf:rgba(245,240,232,.16); --base-close:var(--danger);
   --win-edge:rgba(255,255,255,.12);
   --shadow-pop:0 24px 64px rgba(0,0,0,.66),0 2px 10px rgba(0,0,0,.4);
-  --star-red:#FF6335;            /* 印章星：玫瑰粉 */
+  --star-red:var(--warm);
 }
+/* 暗房下各主题的强调浅底/描边：让选中态也跟随色相 */
+html.dark[data-theme="t1"]{--accent-soft:rgba(127,169,255,.18);--accent-line:rgba(127,169,255,.48);}
+html.dark[data-theme="t2"]{--accent-soft:rgba(92,199,168,.18);--accent-line:rgba(92,199,168,.48);}
+html.dark[data-theme="t3"]{--accent-soft:rgba(124,157,192,.18);--accent-line:rgba(124,157,192,.48);}
+html.dark[data-theme="t4"]{--accent-soft:rgba(166,157,245,.18);--accent-line:rgba(166,157,245,.48);}
+html.dark[data-theme="t5"]{--accent-soft:rgba(92,195,212,.18);--accent-line:rgba(92,195,212,.48);}
+html.dark[data-theme="t6"]{--accent-soft:rgba(224,138,110,.16);--accent-line:rgba(224,138,110,.46);}
 *{box-sizing:border-box;}
 html,body{height:100%;overflow:hidden;}
 body{
@@ -90,7 +177,7 @@ body{
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
 button,input,textarea,select{font-family:inherit;}
-:focus-visible{outline:1.5px solid var(--mark);outline-offset:2px;}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .ic{width:1em;height:1em;vertical-align:-0.12em;flex:none;}
 
 /* ---------- 片基：顶栏（窗口控制 + 全局动作） ---------- */
@@ -125,6 +212,7 @@ button,input,textarea,select{font-family:inherit;}
   color:var(--base-ink-2);white-space:nowrap;
 }
 .chr-acts{margin-left:auto;display:flex;align-items:stretch;}
+.chr-grp{display:inline-flex;align-items:stretch;}
 .chr-btn{
   border:0;background:none;height:100%;padding:0 12px;cursor:pointer;
   display:inline-flex;align-items:center;gap:6px;
@@ -147,6 +235,29 @@ html.frameless .wctl{display:flex;}
 .wbtn:hover{background:var(--base-hover);color:var(--base-strong);}
 .wbtn.close:hover{background:var(--base-close);color:#fff;}
 .wbtn svg{width:10px;height:10px;display:block;}
+
+/* ---- 主题配色浮层：顶栏「主题」按钮唤出，左边缘对齐按钮图标，宽度随主题名自适应 ---- */
+.palette-pop{
+  position:fixed;top:52px;left:16px;z-index:96;width:max-content;max-width:calc(100vw - 32px);
+  background:var(--sheet);border:1px solid var(--rule);border-radius:10px;
+  box-shadow:var(--shadow-pop);padding:12px 12px 10px;
+  animation:palette-in .16s ease;
+}
+@keyframes palette-in{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+.palette-hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:9px;padding:0 2px;}
+.palette-hd b{font-size:12.5px;font-weight:700;color:var(--ink);}
+.palette-item{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:8px 9px;border:1px solid transparent;border-radius:7px;
+  background:transparent;color:var(--ink-2);cursor:pointer;font-size:12.5px;
+  transition:background .12s ease,border-color .12s ease;
+}
+.palette-item:hover{background:var(--sheet-2);}
+.palette-item.on{background:var(--sel);border-color:var(--accent-line);color:var(--ink);font-weight:700;}
+.palette-dot{width:15px;height:15px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.12);}
+.palette-item .pnum{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);width:12px;}
+.palette-item .pname{flex:1;white-space:nowrap;}
+.palette-item .pchk{color:var(--accent);font-size:12px;width:14px;text-align:right;}
 
 /* 窗口描边：无边框窗去掉系统边框后，纸直接贴到桌面。
    亮色下不加一圈线，白纸与白桌面会连成一片。 */
@@ -253,13 +364,16 @@ html.frameless.rs-max .rs{display:none;}
 .notice .btn{margin-left:auto;}
 
 /* ---------- 首次启动导览：示例清单上方的一次性提示条 ---------- */
-.guide-bar{display:none;align-items:center;gap:8px;flex-wrap:wrap;
-  margin-top:12px;padding:9px 11px;border:1px dashed var(--mark);background:var(--sheet);
+.guide-bar{display:none;align-items:center;gap:12px 16px;flex-wrap:wrap;
+  margin-top:12px;padding:11px 14px;border:1px solid var(--line);border-left:3px solid var(--mark);
+  border-radius:8px;background:var(--sheet);box-shadow:var(--shadow-sm);
   font-size:12px;line-height:1.6;color:var(--ink-2);}
 .guide-bar.on{display:flex;}
-.guide-bar b{color:var(--mark);font-weight:600;}
+.guide-lead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+.guide-bar b{color:var(--mark);font-weight:600;white-space:nowrap;}
+.guide-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
 .guide-bar .btn:hover{color:var(--mark);border-color:var(--mark);}
-.guide-bar .guide-x{margin-left:auto;}
+.guide-bar .guide-x{margin-left:6px;}
 
 /* ---------- 搜索 ---------- */
 .search{
@@ -426,7 +540,7 @@ mark.hl{background:var(--mark);color:#fff;border-radius:2px;padding:0 1px;}
 .cat[aria-selected="true"] .rn{color:var(--mark);}
 .cat[aria-selected="true"] .n{color:var(--mark);}
 /* 暗房里 --sel-solid 与 hover 几乎同色，换成淡朱红让「当前」带着色相 */
-html.dark .cat[aria-selected="true"]{background:rgba(255,99,53,.13);}
+html.dark .cat[aria-selected="true"]{background:var(--accent-soft);}
 .filters{flex:1 1 auto;min-height:0;overflow:auto;padding:0 16px;}
 .rail-foot{
   flex:none;margin-top:auto;padding:12px;
@@ -447,7 +561,9 @@ html.dark .cat[aria-selected="true"]{background:rgba(255,99,53,.13);}
 /* 清空本卷：危险操作，朱红文字 + 与其它两个一致的边框，hover 浅朱红底+描边 */
 .rail-link.danger{color:var(--mark);border-color:var(--rule);background:var(--sheet);}
 .rail-link.danger:hover{border-color:var(--mark);background:var(--sel);color:var(--mark);}
-html.dark .rail-link.danger:hover{background:rgba(255,99,53,.14);border-color:var(--mark);}
+html.dark .rail-link.danger:hover{background:color-mix(in srgb,var(--danger) 16%,transparent);border-color:var(--danger);}
+/* 危险操作分组：顶部分隔，与其它常规操作拉开层级（P0 无障碍） */
+.rail-danger{margin-top:9px;padding-top:9px;border-top:1px solid var(--rule);}
 .f-h{
   margin:0 0 12px;font-size:11px;letter-spacing:.14em;color:var(--ink-3);
   padding-bottom:6px;border-bottom:1px solid var(--rule);
@@ -654,6 +770,8 @@ textarea.cell-input{resize:vertical;min-height:44px;font-family:var(--serif);lin
 .empty{padding:64px 20px;text-align:center;}
 .empty-t{margin:0;font-family:var(--serif);font-size:17px;color:var(--ink);}
 .empty-s{margin:6px 0 0;font-size:12px;color:var(--ink-3);}
+/* P2 空状态：给一句可执行入口，按钮与说明之间留呼吸带；焦点环沿用全局 :focus-visible */
+.empty-act{margin-top:16px;}
 
 /* ---------- 统计 ---------- */
 .stats{
@@ -728,9 +846,28 @@ textarea.cell-input{resize:vertical;min-height:44px;font-family:var(--serif);lin
 .confirm-acts{display:flex;align-items:center;justify-content:flex-end;gap:9px;}
 .confirm-cancel{border:0;background:none;padding:7px 13px;cursor:pointer;font:inherit;font-size:12.5px;letter-spacing:.04em;color:var(--ink-3);border-radius:2px;transition:color .14s,background .14s;}
 .confirm-cancel:hover{color:var(--ink);background:var(--sheet-2);}
-.confirm-del{border:1px solid var(--mark);background:transparent;color:var(--mark);padding:7px 17px;cursor:pointer;font:inherit;font-size:12.5px;letter-spacing:.04em;border-radius:2px;transition:background .14s,color .14s,border-color .14s;}
-.confirm-del:hover{background:rgba(184,58,20,.08);}
-html.dark .confirm-del:hover{background:rgba(255,99,53,.14);}
+/* 确认按钮默认跟随主题强调色；仅真正的删除操作保留警示红（红色只作警示） */
+.confirm-del{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:7px 17px;cursor:pointer;font:inherit;font-size:12.5px;letter-spacing:.04em;border-radius:2px;transition:background .14s,color .14s,border-color .14s;}
+.confirm-del:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);}
+html.dark .confirm-del:hover{background:color-mix(in srgb,var(--accent) 15%,transparent);}
+.confirm-del.confirm-destructive{border-color:var(--danger);color:var(--danger);}
+.confirm-del.confirm-destructive:hover{background:color-mix(in srgb,var(--danger) 8%,transparent);}
+html.dark .confirm-del.confirm-destructive:hover{background:color-mix(in srgb,var(--danger) 15%,transparent);}
+/* 必填项强提醒：图标与标题并排、强调色徽章，配色随主题（六套 + 暗房） */
+.alert-mask{z-index:97;}
+.card.confirm.alert-card{max-width:400px;padding:24px 26px 20px;border-top:3px solid var(--accent);}
+.alert-head{display:flex;align-items:center;gap:13px;}
+.alert-badge{width:34px;height:34px;flex:none;border-radius:50%;background:var(--accent);color:#fff;
+  display:flex;align-items:center;justify-content:center;font:700 21px/1 var(--serif);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 14%,transparent);}
+html.dark .alert-badge{color:#141312;}
+.card.confirm.alert-card .confirm-title{margin:0;color:var(--accent);font-size:22px;}
+.card.confirm.alert-card .confirm-desc{margin:18px 0 0;}
+.card.confirm.alert-card .confirm-desc b{color:var(--ink);}
+.alert-ok{background:var(--accent);color:#fff;border-color:var(--accent);}
+.alert-ok:hover{background:color-mix(in srgb,var(--accent) 84%,#000);border-color:color-mix(in srgb,var(--accent) 84%,#000);}
+html.dark .alert-ok,html.dark .alert-badge{color:#141312;}
+html.dark .alert-ok:hover{background:color-mix(in srgb,var(--accent) 88%,#000);border-color:color-mix(in srgb,var(--accent) 88%,#000);}
 /* 重复片名确认：同名条目直接摊开卷/年份/状态/观看日期/评分/有无观后感，一眼可分；
    整行可点开那张卡，看完关掉自动回到这里。 */
 .card.confirm.dup-card{max-width:480px;}
@@ -934,7 +1071,7 @@ html.dark .card--b2 .card-status .st-btn.on{background:var(--mark);border-color:
 .move-menu .cur{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--mark);}
 /* 类型必选：draft 未选类型时给「类型」按钮一圈醒目描边，点选后消失 */
 .type-pick.need .foot-btn{border-color:var(--mark);color:var(--mark);animation:typePulse .7s ease 2;}
-@keyframes typePulse{0%,100%{box-shadow:0 0 0 0 rgba(184,58,20,0);}50%{box-shadow:0 0 0 3px rgba(184,58,20,.22);}}
+@keyframes typePulse{0%,100%{box-shadow:0 0 0 0 transparent;}50%{box-shadow:0 0 0 3px var(--accent-line);}}
 
 /* ---------- 写作面：观后感/备注单独一页纸，显式保存 ---------- */
 .writer{
@@ -1124,9 +1261,9 @@ html.dark .rating-db{background:rgba(125,220,151,.12);color:#7DDC97;}
 .im-mode small{display:block;font-size:11px;line-height:1.55;color:var(--ink-3);margin-top:3px;}
 .im-foot{flex:none;display:flex;gap:8px;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--rule-soft);}
 .bk-row .bk-btn:hover{color:var(--ink);border-color:var(--ink);}
-.bk-row .bk-btn[data-armed="1"]{color:var(--mark);border-color:var(--mark);
-  background:rgba(184,58,20,.07);}
-html.dark .bk-row .bk-btn[data-armed="1"]{background:rgba(255,99,53,.12);}
+.bk-row .bk-btn[data-armed="1"]{color:var(--danger);border-color:var(--danger);
+  background:color-mix(in srgb,var(--danger) 8%,transparent);}
+html.dark .bk-row .bk-btn[data-armed="1"]{background:color-mix(in srgb,var(--danger) 14%,transparent);}
 .bk-empty{padding:28px 2px;font-size:12.5px;color:var(--ink-3);text-align:center;}
 
 /* ---------- 观影状态（想看 / 在看 / 看过） ---------- */
@@ -1151,8 +1288,8 @@ tr.st-watching td.c-name::before{border-color:var(--mark);
   color:var(--ink-3);background:none;border:1px solid var(--rule);border-radius:2px;
   cursor:pointer;transition:color .12s,border-color .12s,background .12s;}
 .card-status .st-btn:hover,.card-status .paste-open:hover{color:var(--ink);border-color:var(--ink-3);}
-.card-status .st-btn.on{color:var(--mark);border-color:var(--mark);background:rgba(184,58,20,.06);}
-html.dark .card-status .st-btn.on{background:rgba(255,99,53,.13);}
+.card-status .st-btn.on{color:var(--accent-ink);border-color:var(--accent-line);background:var(--accent-soft);}
+html.dark .card-status .st-btn.on{color:var(--accent);background:var(--accent-soft);}
 
 /* ---------- 视图切换 ---------- */
 .s-view{display:flex;gap:1px;margin-left:6px;padding-left:10px;border-left:1px solid var(--rule-soft);}
@@ -1468,14 +1605,11 @@ html.dark .card-status .st-btn.on{background:rgba(255,99,53,.13);}
 button.cal-cell:hover{border-color:var(--mark);transform:scale(1.08);}
 .cal-cell.blank{visibility:hidden;}
 .cal-cell.picked{outline:1.5px solid var(--mark);outline-offset:1px;}
-.cal-cell.lv1{background:rgba(184,58,20,.20);}
-.cal-cell.lv2{background:rgba(184,58,20,.38);}
-.cal-cell.lv3{background:rgba(184,58,20,.58);color:var(--sheet);}
-.cal-cell.lv4{background:rgba(184,58,20,.80);color:var(--sheet);}
-html.dark .cal-cell.lv1{background:rgba(255,99,53,.22);}
-html.dark .cal-cell.lv2{background:rgba(255,99,53,.42);}
-html.dark .cal-cell.lv3{background:rgba(255,99,53,.62);}
-html.dark .cal-cell.lv4{background:rgba(255,99,53,.82);}
+.cal-cell.lv1{background:var(--dist-2);}
+.cal-cell.lv2{background:var(--dist-3);}
+.cal-cell.lv3{background:var(--dist-4);color:var(--sheet);}
+.cal-cell.lv4{background:var(--dist-5);color:var(--sheet);}
+html.dark .cal-cell.lv3,html.dark .cal-cell.lv4{color:var(--sheet);}
 .cal-legend{display:flex;align-items:center;gap:4px;margin:10px 0 4px;
   font-size:10.5px;color:var(--ink-3);}
 .cal-legend i.cal-cell{width:12px;height:12px;cursor:default;}
@@ -1496,6 +1630,8 @@ html.dark .cal-cell.lv4{background:rgba(255,99,53,.82);}
 .x-f>span{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink-3);}
 .x-f input,.x-f select{width:100%;min-width:0;padding:5px 7px;border:1px solid var(--rule);
   border-radius:2px;background:var(--sheet);color:var(--ink);font:inherit;font-size:12px;}
+/* 必填提醒关闭后，缺失字段闪一次朱红描边引导注意（红色仅警示） */
+.x-f input.need{border-color:var(--danger);box-shadow:0 0 0 2px color-mix(in srgb,var(--danger) 16%,transparent);}
 .x-check{grid-column:1/-1;display:flex;align-items:center;gap:6px;
   font-size:12px;color:var(--ink-2);}
 .x-acts{grid-column:1/-1;display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px;}
@@ -1636,7 +1772,7 @@ html.dark #statsPage .lg-dark{display:inline;}
 .taste-i.on .taste-cell,.taste-i.on .taste-freq-c{display:inline-flex;min-width:170px;}
 .taste-i.on .taste-cell,.taste-i.on .taste-freq-c{background:var(--sel);box-shadow:inset 2px 0 var(--mark);}
 .taste-cell.st-hot:focus-visible,.taste-freq-c.st-hot:focus-visible{
-  outline:1px solid var(--mark);outline-offset:1px;}
+  outline:2px solid var(--accent);outline-offset:2px;}
 .taste-sub{margin:0 0 10px;font-size:10.5px;color:var(--ink-3);}
 
 .lat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
@@ -1678,7 +1814,7 @@ html:not(.dark) .lat-c.d1 .lat-v,html:not(.dark) .lat-c.d1 .lat-k,
 html:not(.dark) .lat.d1 .lat-v,html:not(.dark) .lat.d1 .lat-k{color:var(--ink);}
 .lat-c.st-hot{cursor:pointer;}
 .lat-c.st-hot:hover,.rank:hover{background:var(--sel);box-shadow:inset 2px 0 var(--mark);}
-.lat-c.st-hot:focus-visible,.rank:focus-visible{outline:1px solid var(--mark);outline-offset:1px;}
+.lat-c.st-hot:focus-visible,.rank:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 
 .rank-list{max-width:560px;}
 .rank{display:grid;grid-template-columns:40px minmax(0,1fr) 72px 72px;min-height:30px;
@@ -1789,7 +1925,7 @@ html.dark #statsPage .lat-c.d4,html.dark #statsPage .lat.d4{--d:.64;}
 html.dark #statsPage .lat-c.d1 .lat-k,html.dark #statsPage .lat-c.d1 .lat-v{color:var(--st-text);}
 /* 深色峰值卡：滚动期数字玫瑰微 glow，结束后回落（浅色恒 --ink 不变色） */
 html.dark #statsPage .st-kpi.peak.rolling .st-kpi-v{
-  color:var(--st-gold);text-shadow:0 0 16px rgba(255,99,53,.50);
+  color:var(--st-gold);text-shadow:0 0 16px var(--accent-line);
   transition:color .3s,text-shadow .3s;}
 html.dark #statsPage .st-kpi.peak.done .st-kpi-v{
   color:var(--st-text);text-shadow:none;transition:color .3s,text-shadow .3s;}
@@ -1797,11 +1933,11 @@ html.dark #statsPage .st-kpi.peak.done .st-kpi-v{
 html.dark #statsPage .st-drill,html.dark #statsPage .st-subset{
   border-left-color:var(--st-gold);border-radius:10px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.04);}
-/* 深色日历格玫瑰档 */
-html.dark #statsPage .cal-cell.lv1{background:rgba(255,99,53,.20);}
-html.dark #statsPage .cal-cell.lv2{background:rgba(255,99,53,.38);}
-html.dark #statsPage .cal-cell.lv3{background:rgba(255,99,53,.58);}
-html.dark #statsPage .cal-cell.lv4{background:rgba(255,99,53,.80);}
+/* 深色日历格走主题五档色阶（跟随六套配色） */
+html.dark #statsPage .cal-cell.lv1{background:var(--dist-2);}
+html.dark #statsPage .cal-cell.lv2{background:var(--dist-3);}
+html.dark #statsPage .cal-cell.lv3{background:var(--dist-4);}
+html.dark #statsPage .cal-cell.lv4{background:var(--dist-5);}
 /* 深色卡片圆角 16px（浅色保持 2px）；页头顶线与印章边框已由 --mark 变玫瑰 */
 html.dark #statsPage .st-card,html.dark #statsPage .taste-pane,
 html.dark #statsPage .stamp,html.dark #statsPage .lat-c,
@@ -1955,7 +2091,7 @@ html.dark #statsPage .st-card::before{content:none;}
   #statsPage .chip.mute::after { content:"（空）"; font-size:10px; color:var(--st-text-dim); }
   #statsPage .chip.mute:hover { color:var(--st-text); border-style:solid; border-color:var(--st-gold); }
   #statsPage .preview-toggle { border-color:var(--toggle-border); }
-  #statsPage .chip:focus-visible, .hm-cell:focus-visible, .rb-item:focus-visible, .genre-row:focus-visible, .top-row:focus-visible { outline:2px solid var(--st-gold); outline-offset:2px; }
+  #statsPage .chip:focus-visible, .hm-cell:focus-visible, .rb-item:focus-visible, .genre-row:focus-visible, .top-row:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
   /* ---------- 区块 ---------- */
   #statsPage .sec-lead { display:flex; align-items:baseline; gap:10px; margin:30px 0 14px; flex-wrap:wrap; }
@@ -2063,7 +2199,7 @@ html.dark #statsPage .st-card::before{content:none;}
   #statsPage .tab.mute:hover { color:var(--st-text); border-style:solid; border-color:var(--st-gold); }
   #statsPage .tab-body { min-height:196px; padding-top:16px; }
   /* 空态容器由 tabindex=-1/role=status 接管焦点：用 token 描边替代 UA 黑框 */
-  #statsPage .tab-body:focus { outline:1.5px solid var(--st-gold); outline-offset:2px; border-radius:2px; }
+  #statsPage .tab-body:focus { outline:2px solid var(--accent); outline-offset:2px; border-radius:2px; }
 
   #statsPage .genre-row { display:flex; align-items:center; gap:10px; margin-bottom:13px; cursor:pointer; border-radius:8px; padding:2px 4px; transition:background .18s ease; }
   #statsPage .genre-row:hover { background:var(--hover-wash); }
@@ -2199,7 +2335,7 @@ html.dark #statsPage .st-card::before{content:none;}
   html:not(.dark) #statsPage .hm-cell:focus-visible,
   html:not(.dark) #statsPage .rb-item:focus-visible,
   html:not(.dark) #statsPage .genre-row:focus-visible,
-  html:not(.dark) #statsPage .top-row:focus-visible { outline:1.5px solid var(--mark); outline-offset:2px; }
+  html:not(.dark) #statsPage .top-row:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   html:not(.dark) #statsPage .card { border-radius:2px; background:var(--sheet); }
   html:not(.dark) #statsPage .card::before { border-radius:0; background:none; }
   html:not(.dark) #statsPage .card:hover { border-color:var(--ink-3); }
@@ -2298,6 +2434,399 @@ html.dark #statsPage .st-card::before{content:none;}
      内容起点不再对齐成列（参差）。作用域限放映卡，工具箱/统计页共用 .facts 不受影响。 */
   .card--detail .facts dt{width:auto;}
 
+  /* ============================================================
+     数据统计页改造：照搬参考稿奶油调（浅）/ 同调性暗房（深）
+     后置覆盖块——前面的 #statsPage 规则一律原样保留，这里统一改形态与配色；
+     只作用于 #statsPage，其他页面零影响。数据计算与钻取/关窗逻辑不动。
+     ============================================================ */
+  html:not(.dark) #statsPage {
+    /* 全部派生自语义色板：切主题时统计页自动跟随，高分色走主题主色（不再警示红） */
+    --st-bg:var(--canvas); --st-surface:var(--panel); --st-surface-2:var(--panel-2);
+    --st-border:var(--line); --st-border-soft:var(--line-soft);
+    --st-text:var(--ink); --st-text-dim:var(--ink-2); --st-text-faint:var(--ink-3);
+    --st-gold:var(--accent); --st-gold-soft:var(--accent-soft);
+    --ground:var(--canvas); --sheet:var(--panel); --sheet-2:var(--panel-2);
+    --rule:var(--line); --rule-soft:var(--line-soft);
+    --mark:var(--accent); --sel:var(--accent-soft); --sel-solid:var(--accent-soft);
+    --sans:inherit; --serif:inherit; --mono:inherit; --num-font:inherit;
+    --page-glow:none; --card-glow:var(--panel); --card-top:none;
+    --heat-0:var(--dist-1); --heat-1:var(--dist-2); --heat-2:var(--dist-3); --heat-3:var(--dist-4); --heat-4:var(--dist-5);
+    --bar-fill:var(--bar); --track-2:var(--track);
+    --accent-text:var(--st-gold); --accent-line-mid:var(--line);
+    --accent-hover:var(--sel); --wash-soft:var(--sheet-2); --row-wash:var(--sel); --hover-wash:var(--sel);
+    --star-red:var(--warm); --chart-point:var(--st-gold); --chart-point-core:var(--panel);
+    --legend-size:11.5px; --peak-line:var(--mark); --peak-glow:none;
+    --cell-ring:var(--line); --cell-hover:var(--accent);
+  }
+  html.dark #statsPage {
+    --st-bg:var(--canvas); --st-surface:var(--panel); --st-surface-2:var(--panel-2);
+    --st-border:var(--line); --st-border-soft:var(--line-soft);
+    --st-text:var(--ink); --st-text-dim:var(--ink-2); --st-text-faint:var(--ink-3);
+    --st-gold:var(--accent); --st-gold-soft:var(--accent-soft);
+    --ground:var(--canvas); --sheet:var(--panel); --sheet-2:var(--panel-2);
+    --rule:var(--line); --rule-soft:var(--line-soft);
+    --mark:var(--accent); --sel:var(--accent-soft); --sel-solid:var(--accent-soft);
+    --sans:inherit; --serif:inherit; --mono:inherit; --num-font:inherit;
+    --page-glow:none; --card-glow:var(--panel); --card-top:none;
+    --heat-0:var(--dist-1); --heat-1:var(--dist-2); --heat-2:var(--dist-3); --heat-3:var(--dist-4); --heat-4:var(--dist-5);
+    --bar-fill:var(--bar); --track-2:var(--track);
+    --accent-text:var(--st-gold); --accent-line-mid:var(--line);
+    --accent-hover:var(--accent-soft); --wash-soft:var(--sheet-2); --row-wash:var(--accent-soft); --hover-wash:var(--accent-soft);
+    --star-red:var(--warm); --chart-point:var(--st-gold); --chart-point-core:var(--st-bg);
+    --legend-size:11.5px; --peak-line:var(--mark); --peak-glow:none;
+    --cell-ring:var(--line); --cell-hover:var(--accent);
+  }
+  #statsPage { font-family:var(--sans); font-size:14px; }
+  #statsPage .wrap { max-width:1180px; }
+  #statsPage .sec-lead { margin:24px 0 12px; }
+  #statsPage .sec-lead h2 { font-size:15px; font-weight:700; }
+  #statsPage .sec-lead .num { color:var(--mark); font-size:11px; font-family:var(--sans); }
+  #statsPage .sec-lead .concl { font-size:12.5px; }
+  #statsPage .sec-lead .concl b { color:var(--mark); }
+  #statsPage .card, html:not(.dark) #statsPage .card {
+    border-radius:10px; padding:16px; box-shadow:none; background:var(--sheet); border-color:var(--rule);
+  }
+  #statsPage .card::before, html:not(.dark) #statsPage .card::before { content:none; }
+  #statsPage .card:hover, html:not(.dark) #statsPage .card:hover { border-color:var(--rule); }
+  #statsPage .card-head h2 { font-size:14px; font-weight:700; }
+  #statsPage .card-head .tag { font-size:12px; }
+  #statsPage .kpi, html:not(.dark) #statsPage .kpi {
+    padding:12px 14px; box-shadow:none; border-top:3px solid var(--mark); border-radius:8px;
+  }
+  #statsPage .kpi.peak, html:not(.dark) #statsPage .kpi.peak { box-shadow:none; }
+  #statsPage .kpi-label { font-size:12px; margin-bottom:4px; }
+  #statsPage .kpi-value, html:not(.dark) #statsPage .kpi-value {
+    font-family:var(--sans); font-size:28px; font-weight:700; font-variant-numeric:tabular-nums;
+  }
+  #statsPage .kpi:first-child .kpi-value { font-size:28px; }
+  #statsPage .kpi-value em { font-size:13px; font-weight:500; }
+  #statsPage .kpi-foot { margin-top:4px; font-size:12px; }
+  #statsPage .kpi-foot .up { color:var(--ink-2); }
+
+  /* 01 高频题材 + 单片最高分 badge 条 */
+  #statsPage .highlights-row {
+    margin-top:12px; background:var(--sheet); border:1px solid var(--rule); border-radius:8px;
+    padding:10px 14px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+  }
+  #statsPage .highlight-group { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  #statsPage .highlight-label { font-size:12px; color:var(--ink-2); font-weight:600; white-space:nowrap; }
+  #statsPage .highlights-row .badge, html:not(.dark) #statsPage .highlights-row .badge {
+    display:inline-flex; align-items:center; gap:5px; background:var(--sheet-2); border:1px solid var(--rule);
+    padding:3px 9px; border-radius:999px; font-size:12.5px; color:var(--ink); font-weight:500;
+  }
+  #statsPage .highlights-row .badge .star { color:var(--mark); font-size:12px; }
+  #statsPage .highlights-row .badge strong { font-weight:700; }
+  #statsPage .divider-v { width:1px; height:18px; background:var(--rule); }
+  #statsPage .highlight-explainer { margin-left:auto; font-size:12px; color:var(--ink-2); }
+
+  /* 02 偏好 + 评分分布 */
+  #statsPage .pref-layout { display:grid; grid-template-columns:1.55fr 1fr; gap:14px; align-items:start; }
+  #statsPage .tab, html:not(.dark) #statsPage .tab {
+    padding:4px 10px; border-radius:6px; font-size:12.5px; background:var(--sheet); color:var(--ink-2);
+  }
+  #statsPage .tab.active, html:not(.dark) #statsPage .tab.active {
+    background:var(--sel); border-color:var(--mark); color:var(--mark); font-weight:700;
+  }
+  #statsPage .tab.mute { color:var(--ink-2); border-style:dashed; background:transparent; }
+  #statsPage .tab-body { min-height:196px; padding-top:14px; }
+  #statsPage .score-dist-card {
+    background:var(--sheet-2); border:1px solid var(--rule); border-radius:8px; padding:12px 14px;
+  }
+  #statsPage .score-dist-title { font-size:13px; font-weight:700; margin:0 0 4px; display:flex; justify-content:space-between; align-items:center; }
+  #statsPage .score-dist-title .dist-avg { color:var(--mark); font-size:12px; }
+  #statsPage .score-dist-sub { font-size:12px; color:var(--ink-2); margin:0 0 12px; }
+  #statsPage .histogram { display:flex; align-items:flex-end; gap:8px; height:76px; padding-top:8px; }
+  #statsPage .hist-col { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; justify-content:flex-end; }
+  #statsPage .hist-bar { width:100%; max-width:28px; background:var(--ink-2); border-radius:3px 3px 0 0; min-height:2px; }
+  /* 五档色阶：低→高走主题 --dist-1..5，高分档=主题强调色（不用警示红） */
+  #statsPage .hist-col:nth-child(1) .hist-bar { background:var(--dist-1); }
+  #statsPage .hist-col:nth-child(2) .hist-bar { background:var(--dist-2); }
+  #statsPage .hist-col:nth-child(3) .hist-bar { background:var(--dist-3); }
+  #statsPage .hist-col:nth-child(4) .hist-bar { background:var(--dist-4); }
+  #statsPage .hist-col:nth-child(5) .hist-bar { background:var(--dist-5); }
+  /* KPI 顶线：细、浅、同主题，不再粗红像警告（peak 亦收敛为同款） */
+  #statsPage .kpi, #statsPage .kpi.peak, #statsPage .kpi.peak.rolling {
+    box-shadow:inset 0 1px 0 var(--line);
+  }
+  #statsPage .hist-num { font-size:11px; color:var(--ink-2); font-weight:600; }
+  #statsPage .hist-label { font-size:11px; color:var(--ink-2); white-space:nowrap; }
+  #statsPage .dist-foot { margin-top:10px; padding-top:8px; border-top:1px dashed var(--rule); font-size:12px; color:var(--ink-2); line-height:1.45; }
+  #statsPage .dist-foot strong { color:var(--ink); }
+
+  /* 03 月度柱状节奏 + 3周热力 + 活跃日期 */
+  #statsPage .timeline-grid { display:grid; grid-template-columns:1.45fr 1fr; gap:14px; align-items:stretch; }
+  #statsPage .seg-control { display:inline-flex; background:var(--sheet-2); border:1px solid var(--rule); border-radius:6px; padding:2px; }
+  #statsPage .seg-btn { border:0; background:transparent; padding:3px 8px; font-size:12px; color:var(--ink-2); border-radius:4px; cursor:pointer; font-family:inherit; }
+  #statsPage .seg-btn.on, #statsPage .seg-btn.active { background:var(--sheet); color:var(--mark); font-weight:700; box-shadow:0 1px 2px rgba(0,0,0,.06); }
+  #statsPage .rhythm-chart {
+    position:relative; height:140px; display:flex; align-items:flex-end; gap:6px; padding:18px 4px 0;
+    border-bottom:1px solid var(--rule); background-image:linear-gradient(to top, transparent 49%, var(--rule) 50%, transparent 51%);
+  }
+  #statsPage .month-col { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; position:relative; }
+  #statsPage .month-bar-wrap { width:100%; max-width:24px; height:100%; display:flex; align-items:flex-end; justify-content:center; }
+  #statsPage .month-bar { width:100%; background:var(--mark); border-radius:3px 3px 0 0; position:relative; }
+  #statsPage .month-bar.has-val::after {
+    content:attr(data-val); position:absolute; top:-18px; left:50%; transform:translateX(-50%);
+    font-size:11.5px; font-weight:700; color:var(--mark); white-space:nowrap;
+  }
+  #statsPage .month-zero-dot { width:4px; height:4px; border-radius:50%; background:var(--ink-3); margin-bottom:2px; cursor:pointer; }
+  #statsPage .month-labels { display:flex; gap:6px; padding:6px 4px 0; }
+  #statsPage .month-label { flex:1; text-align:center; font-size:11px; color:var(--ink-2); white-space:nowrap; }
+  #statsPage .rhythm-foot { margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:12.5px; color:var(--ink-2); }
+  #statsPage .rhythm-foot strong { color:var(--ink); }
+  #statsPage .heatmap-scroll { overflow-x:auto; padding-bottom:0; display:block; }
+  #statsPage .heatmap-wrap { display:flex; flex-direction:column; gap:12px; }
+  #statsPage .mini-heatmap { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; max-width:260px; }
+  html:not(.dark) #statsPage .mini-heatmap .hm-cell,
+  html.dark #statsPage .mini-heatmap .hm-cell {
+    aspect-ratio:1; width:auto; height:auto; border-radius:4px; box-shadow:inset 0 0 0 1px var(--cell-ring);
+    font-size:10px; color:var(--ink-2); display:flex; align-items:center; justify-content:center;
+  }
+  html:not(.dark) #statsPage .mini-heatmap .hm-cell.lv1 { background:var(--dist-3); border-color:var(--dist-4); color:var(--ink); font-weight:700; }
+  html:not(.dark) #statsPage .mini-heatmap .hm-cell.lv2 { background:var(--dist-5); border-color:var(--accent); color:var(--panel); font-weight:700; }
+  html.dark #statsPage .mini-heatmap .hm-cell.lv1 { background:var(--dist-3); font-weight:700; }
+  html.dark #statsPage .mini-heatmap .hm-cell.lv2 { background:var(--dist-5); color:var(--panel); font-weight:700; }
+  #statsPage .heat-legend i.h3, #statsPage .heat-legend i.h4 { display:none; }
+  #statsPage .active-days-list { display:flex; flex-direction:column; gap:6px; }
+  #statsPage .active-day-row {
+    display:flex; align-items:center; justify-content:space-between; padding:6px 10px;
+    background:var(--sheet-2); border:1px solid var(--rule); border-radius:6px; font-size:12.5px;
+  }
+  #statsPage .active-day-date { font-weight:600; color:var(--ink); font-variant-numeric:tabular-nums; }
+  #statsPage .active-day-meta { color:var(--ink-2); }
+  #statsPage .active-day-count { color:var(--mark); font-weight:700; }
+
+  /* 04 双列紧凑榜单 */
+  #statsPage .top-list-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; }
+  #statsPage .top-row, html:not(.dark) #statsPage .top-row {
+    display:grid; grid-template-columns:26px 1fr auto 16px; align-items:center; gap:10px;
+    padding:9px 12px; background:var(--sheet); border:1px solid var(--rule); border-radius:8px;
+    border-bottom:1px solid var(--rule); cursor:pointer; transition:border-color .15s ease, transform .15s ease;
+  }
+  #statsPage .top-row:hover { border-color:var(--mark); background:var(--sheet); transform:translateY(-1px); }
+  #statsPage .top-row .rank, html:not(.dark) #statsPage .top-row .rank {
+    display:inline-flex; align-items:center; justify-content:center; width:22px; min-height:0; padding:0; border:0;
+    border-radius:2px; font-family:var(--sans); font-size:13px; color:var(--mark);
+  }
+  #statsPage .top-title { font-size:13.5px; font-weight:700; }
+  #statsPage .top-meta { font-size:11.5px; }
+  #statsPage .top-score { font-family:var(--sans); font-size:15px; color:var(--ink); }
+  #statsPage .rank-arrow { color:var(--ink-2); font-size:12px; }
+  @media (max-width:1080px) {
+    #statsPage .pref-layout, #statsPage .timeline-grid, #statsPage .top-list-grid { grid-template-columns:1fr; }
+    #statsPage .highlight-explainer { margin-left:0; width:100%; }
+  }
+  @media (max-width:560px) {
+    #statsPage { padding:14px 12px 48px; }
+    #statsPage .kpi-grid { grid-template-columns:1fr; }
+    #statsPage .divider-v { display:none; }
+  }
+
+  /* ============================================================
+     名录表格视觉层（2026-12-17 参考稿 UI 优化版）
+     只改视觉呈现，功能结构（列宽拖拽/冻结列/放映卡/粘贴/筛选）零改动。
+     所有颜色走主题 token，六套配色切换时表格同步跟随。
+     字号沿用 V1.9.5 约定（.num/.tag 13px、片名 16.5px），避免破坏断言。
+     ============================================================ */
+  /* 表头：去等宽数字字体与宽字距，改用无衬线小标题，读感更轻 */
+  .sheet-table thead th{
+    font-family:var(--sans);font-size:12px;font-weight:600;
+    letter-spacing:.02em;color:var(--ink-2);
+  }
+  /* 正文行：hover 浅底 + 主色字，不再整格深染 */
+  .sheet-table tbody tr:hover td{background:var(--accent-soft);color:var(--ink);}
+  .sheet-table tbody tr:hover td.c-idx,
+  .sheet-table tbody tr:hover td.c-cover,
+  .sheet-table tbody tr:hover td.c-name{background:var(--accent-soft);}
+  /* 题材：下划线文字 → 低饱和 pill，保留 .tag 13px 字号 */
+  .sheet-table .tag.genre-pill{
+    display:inline-flex;align-items:center;height:19px;padding:0 6px;
+    border:1px solid var(--line);border-radius:999px;
+    background:var(--panel-2);color:var(--ink-2);
+    border-bottom:1px solid var(--line);margin-right:4px;
+  }
+  /* 评分：蜡笔圈 → 三档徽章。高分用主题浅底+主色字（非警示红），
+     中分中性、低分弱化；数字仍是 .num 13px。 */
+  .sheet-table .num.score-badge{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:38px;height:22px;padding:0 7px;
+    border:1px solid transparent;border-radius:999px;
+    font-weight:700;letter-spacing:0;
+  }
+  .sheet-table .num.score-hi{
+    background:var(--accent-soft);border-color:var(--accent-line);
+    color:var(--accent-ink);
+  }
+  html.dark .sheet-table .num.score-hi{color:var(--accent);}
+  .sheet-table .num.score-mid{
+    background:var(--panel-2);border-color:var(--line);color:var(--ink);
+  }
+  .sheet-table .num.score-lo{
+    background:transparent;border-color:transparent;color:var(--ink-3);
+  }
+  /* 日期数字：可商用等宽字体字宽略大于旧字体，收紧字距以维持默认列宽不溢出 */
+  .sheet-table td.c-num{letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+  /* 观后感：左对齐、两行截断，不再居中漂浮 */
+  .sheet-table td.c-prose{text-align:left;}
+  .sheet-table td.c-prose .clamp.c2{
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow:hidden;text-align:left;line-height:1.55;
+  }
+  /* 单元格内容锁定在列宽内：列宽可拖，但题材多 pill / 长日期 / 带单位片长 / 评分徽章
+     不得溢出压到相邻列。窄则裁剪、拖宽则多显示；编辑态放开以便输入完整可见。 */
+  .sheet-table tbody td{overflow:hidden;}
+  .sheet-table tbody td.editing{overflow:visible;}
+  /* 批量勾选：选中态改为浅底 + 主色勾，不用整块实心红 */
+  .cell-check.on{background:var(--accent-soft);border-color:var(--accent);}
+  .cell-check.on::after{border-color:var(--accent-ink);}
+  html.dark .cell-check.on::after{border-color:var(--accent);}
+  /* 标题栏汇总：按参考稿 systembar —— 纯文字 + 左侧一条竖分隔线（sys-divider），
+     不要椭圆药丸。恢复基础 .chr-meta 的 border-left/padding-left，仅把字体换可商用 sans。 */
+  .chr-meta{
+    margin-left:0;padding-left:15px;
+    background:transparent;border-radius:0;
+    font-family:var(--sans);font-size:12px;letter-spacing:.02em;
+    color:var(--base-ink-2);
+  }
+
+  /* ============================================================
+     放映卡视觉层（2026-12-17 参考稿「条目详情 UI 优化版」）
+     只改视觉，功能结构零改动：四态按钮恰 4 个、片名/评分局部刷新、
+     封面粘贴、写作面、更多记录字段顺序、关窗逻辑全部保留。
+     所有颜色走主题 token，六套配色切换时放映卡同步跟随。
+     ============================================================ */
+  /* 外壳：960 宽圆角卡 + 弹层投影（项目约定 .card--detail overflow:hidden 不动） */
+  #modals .card--detail{max-width:960px;border-radius:12px;box-shadow:var(--shadow-pop);}
+  /* 片头：参考稿 modal-header 节奏，关闭按钮留位 */
+  #modals .card--detail .head{padding:18px 56px 16px 24px;gap:20px;}
+  /* 标题区三段节奏（对齐参考稿 title-line / film-subtitle / status-action-row）：
+     片名 →5px→ 副信息 →13px→ 状态行。覆盖块须显式给下边距，
+     否则基础 .card--b2 .card-sub 只有 margin-top、下沿为 0，副信息会贴死状态按钮。 */
+  #modals .card--detail .card-title{
+    font-family:var(--sans);font-size:23px;font-weight:800;letter-spacing:.01em;
+    line-height:1.3;margin:0 0 5px;
+  }
+  #modals .card--detail .card-sub{
+    font-family:var(--sans);font-size:12.5px;color:var(--ink-3);letter-spacing:0;
+    margin:0 0 13px;
+  }
+  /* 评分盒与片名顶部齐平（去掉基础 head-score 的 padding-top:3px） */
+  #modals .card--detail .head-score{padding-top:0;}
+  /* 四态：连体分段控件（浅底 + 激活实心强调白字），仍恰好 4 个 .st-btn */
+  #modals .card--detail .card-status{display:flex;align-items:center;gap:0;margin:0;padding:0;flex-wrap:wrap;}
+  #modals .card--detail .card-status .st-btn{
+    border:1px solid var(--line);border-right:0;border-radius:0;
+    background:var(--panel);color:var(--ink-2);padding:4px 13px;
+  }
+  #modals .card--detail .card-status .st-btn:first-of-type{border-radius:6px 0 0 6px;}
+  #modals .card--detail .card-status .st-btn:nth-of-type(4){border-right:1px solid var(--line);border-radius:0 6px 6px 0;}
+  #modals .card--detail .card-status .st-btn:hover{background:var(--accent-soft);color:var(--ink);}
+  #modals .card--detail .card-status .st-btn.on{
+    background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;
+  }
+  html.dark #modals .card--detail .card-status .st-btn.on{color:#141312;}
+  /* 粘贴识别：虚线独立按钮，与分段之间按参考稿 gap 拉开 */
+  #modals .card--detail .card-status .paste-open{
+    margin-left:12px;border:1px dashed var(--ink-3);border-radius:6px;
+    background:transparent;padding:4px 11px;color:var(--ink-2);
+  }
+  #modals .card--detail .card-status .paste-open:hover{color:var(--accent);border-color:var(--accent);}
+  /* 评分盒：浅底圆角 + 强调色大字（去蜡笔圈）+ 恒黄五星 + 豆瓣 pill */
+  #modals .card--detail .head-score .rating{
+    align-items:center;gap:8px;padding:10px 16px;min-width:132px;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:10px;
+  }
+  #modals .card--detail .head-score .rating-l{
+    font-family:var(--sans);font-size:11px;letter-spacing:0;color:var(--ink-3);
+  }
+  #modals .card--detail .head-score .rating-v{align-items:center;gap:6px;}
+  #modals .card--detail .head-score .rating-n{
+    font-family:var(--sans);font-size:28px;font-weight:800;color:var(--accent);
+  }
+  #modals .card--detail .head-score .rating-n.mark{padding:0;margin:0;}
+  #modals .card--detail .head-score .rating-n.mark::before{display:none;}
+  #modals .card--detail .head-score .rating-meta{justify-content:center;margin-top:2px;}
+  #modals .card--detail .rating-db{border-radius:999px;padding:2px 9px;}
+  /* 正文两栏：左 248px，海报 2:3 圆角带影，档案卡/封面操作/粘贴提示质感 */
+  #modals .card--detail .a-body{grid-template-columns:248px minmax(0,1fr);}
+  #modals .card--detail .a-cover .big-cover,
+  #modals .card--detail .a-cover .cover-none{
+    aspect-ratio:2/3;height:auto;object-fit:cover;
+    border:1px solid var(--ink-3);border-radius:9px;
+    box-shadow:0 4px 14px rgba(0,0,0,.14);
+  }
+  #modals .card--detail .a-cover .a-archive{border:1px solid var(--line);border-radius:8px;}
+  #modals .card--detail .cover-acts .btn.tiny{border-radius:5px;font-size:12px;}
+  #modals .card--detail .cover-hint{
+    border:1px dashed var(--line);border-radius:5px;
+    background:var(--panel-2);padding:5px 8px;
+  }
+  /* 右栏：作品信息两列网格（更紧凑），题材 pill，文本卡质感 */
+  #modals .card--detail .facts2{gap:10px 20px;}
+  #modals .card--detail .facts dt{
+    font-family:var(--sans);font-size:12.5px;color:var(--ink-3);letter-spacing:0;
+  }
+  #modals .card--detail .facts dd{font-weight:600;}
+  #modals .card--detail .d-tags h3,
+  #modals .card--detail .note h3{
+    font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--ink-3);
+  }
+  /* 简介 / 备注：浅底文本卡；观后感：左强调线（参考稿 note-highlight） */
+  #modals .card--detail .note p{font-family:var(--sans);max-width:none;}
+  #modals .card--detail .note-sm:not(.note-facts) p{
+    background:var(--panel-2);border:1px solid var(--line);
+    border-radius:8px;padding:10px 12px;
+  }
+  #modals .card--detail .col-l > .note:not(.note-sm):not(.note-facts) p{
+    background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:0 8px 8px 0;padding:10px 13px;
+  }
+  /* 保存条：浅画布底与正文分层，提示字稍大 */
+  #modals .card--detail .card-savebar{background:var(--canvas);padding:12px 24px 14px;}
+  #modals .card--detail .savebar-hint{font-size:12px;}
+
+  /* ============================================================
+     滚动条配色（2026-12-18）：全局滚动条跟随六套主题 + 暗房。
+     原为 WebView2 原生白色轨道，暗房下刺眼；这里全部走语义 token。
+     克制处理：轨道透明让容器色透出，滑块细身+两侧留白间隙，hover 才加深。
+     ============================================================ */
+  *{scrollbar-width:thin;scrollbar-color:var(--ink-3) transparent;}
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{
+    background:var(--ink-3);
+    border:2px solid transparent;background-clip:padding-box;
+    border-radius:999px;
+  }
+  ::-webkit-scrollbar-thumb:hover{background:var(--ink-2);background-clip:padding-box;}
+  ::-webkit-scrollbar-corner{background:transparent;}
+
+  /* ============================================================
+     P0 无障碍（2026-12-18）：焦点环统一 + 热力格图例。
+     全局 :focus-visible 已是 2px accent；这里给大量 outline:none 的
+     输入/选择/文本域控件补键盘焦点兜底（仅键盘 :focus-visible 生效，
+     不干扰鼠标点击态），并统一放映卡/统计页历史 1px 规则。
+     ============================================================ */
+  input:focus-visible,textarea:focus-visible,select:focus-visible,
+  button:focus-visible,[tabindex]:focus-visible{
+    outline:2px solid var(--accent)!important;outline-offset:2px!important;
+  }
+  /* 搜索框 focus-within 的下划线保留，焦点环叠加不冲突 */
+  #statsPage .hm-cell:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px!important;}
+  /* 热力格读法说明：颜色 + 数值双通道的第三重保障（文字） */
+  #statsPage .heat-note{font-size:11px;line-height:1.5;color:var(--ink-3);margin:0 0 8px;}
+
+  /* P1 渐进披露：段落折叠（默认展开，用户按需收起，不改 4 段结构） */
+  #statsPage .sec-lead .sec-fold{
+    margin-left:6px;display:inline-flex;align-items:center;justify-content:center;
+    width:22px;height:22px;flex:none;border:1px solid var(--line);border-radius:6px;
+    background:var(--panel);color:var(--ink-3);cursor:pointer;vertical-align:middle;
+    transition:background .12s ease,color .12s ease,border-color .12s ease;
+  }
+  #statsPage .sec-lead .sec-fold:hover{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent-line,var(--line));}
+  #statsPage .sec-lead .sec-fold .ic{width:12px;height:12px;}
+  #statsPage .sec-body.folded{display:none;}
+
 </style>
 </head>
 <body>
@@ -2311,14 +2840,24 @@ html.dark #statsPage .st-card::before{content:none;}
     <span class="chr-name" data-tauri-drag-region>观影清单 · 印样</span>
   </div>
   <div class="chr-meta" id="chrMeta" data-tauri-drag-region></div>
-  <div class="chr-acts">
-    <button class="chr-btn" data-action="save" title="立即写入清单文件">保存</button>
+  <div class="chr-acts" role="toolbar" aria-label="全局操作">
+    <!-- 数据组 -->
+    <span class="chr-grp" role="group" aria-label="数据">
+      <button class="chr-btn" data-action="save" title="立即写入清单文件" aria-label="保存"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>保存</button>
+      <button class="chr-btn" data-action="exportPick" title="导出 Excel：选完整备份版 / 可读精简版" aria-label="导出"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>导出</button>
+      <button class="chr-btn" data-action="importJson" title="导入 JSON" aria-label="导入"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>导入</button>
+    </span>
     <span class="chr-sep"></span>
-    <button class="chr-btn" data-action="exportPick" title="导出 Excel：选完整备份版 / 可读精简版">导出</button>
-    <button class="chr-btn" data-action="importJson" title="导入 JSON">导入</button>
+    <!-- 工具组 -->
+    <span class="chr-grp" role="group" aria-label="工具">
+      <button class="chr-btn" data-action="tools" title="历史版本 / 回收站 / 筛选预设 / 年度报告 / 观看日历 / 维护 / 诊断" aria-label="工具箱"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg>工具箱</button>
+    </span>
     <span class="chr-sep"></span>
-    <button class="chr-btn" data-action="tools" title="历史版本 / 回收站 / 筛选预设 / 年度报告 / 观看日历 / 维护 / 诊断">工具箱</button>
-    <button class="chr-btn" data-action="theme" id="themeBtn" title="切换灯箱/暗房">暗房</button>
+    <!-- 外观组 -->
+    <span class="chr-grp" role="group" aria-label="外观">
+      <button class="chr-btn" data-action="paletteOpen" id="paletteBtn" title="主题配色" aria-label="主题"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg>主题</button>
+      <button class="chr-btn" data-action="theme" id="themeBtn" title="切换灯箱/暗房" aria-label="暗房"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg>暗房</button>
+    </span>
   </div>
   <div class="wctl">
     <button class="wbtn" data-win="min" title="最小化" aria-label="最小化">
@@ -2587,7 +3126,7 @@ function normalizeDb(d){
    观后感列用 width:auto 吸收表格余量（否则 fixed 布局按比例把余量摊给每列，
    封面列 44 会被撑大），因此不参与手动列宽，也不显示拖拽手柄。 */
 const COL_DEFAULT={idx:34,cover:44,name:150,director:62,cast:66,region:56,tags:76,
-  duration:56,releaseDate:78,watchDate:78,recommend:48,ops:68};
+  duration:56,releaseDate:80,watchDate:80,recommend:48,ops:68};
 const COL_MIN={idx:28,cover:40,name:80,director:44,cast:44,region:40,tags:44,
   duration:40,releaseDate:52,watchDate:52,recommend:40,ops:56};
 function loadColWidths(){
@@ -2595,18 +3134,22 @@ function loadColWidths(){
   try{const v=JSON.parse(LS.get('watchlist-colwidths')||'{}');
     Object.keys(d).forEach(k=>{if(typeof v[k]==='number'&&isFinite(v[k])&&v[k]>=COL_MIN[k])d[k]=Math.round(v[k]);});
   }catch(e){}
-  /* V1.9.5 字号统一 13px 后，题材/片长/日期默认列宽同步加宽；老数据若存的是旧默认值，一并升级，
-     用户自己拖过（值≠旧默认）的保持原样，不覆盖其个性化列宽。 */
+  /* 字号统一 13px 后题材/片长/日期默认列宽同步加宽；老数据若存的是旧默认值，一并升级，
+     用户自己拖过（值≠旧默认）的保持原样，不覆盖其个性化列宽。
+     日期默认 78→80 后，存 70 的老数据仍升到 80；存 78 的按「用户拖过」对待、原样保留。 */
   const OLD={tags:66,duration:50,releaseDate:70,watchDate:70};
   Object.keys(OLD).forEach(k=>{if(d[k]===OLD[k])d[k]=COL_DEFAULT[k];});
   return d;
 }
 const state={
   db:null, category:'movie', isDark:LS.get('watchlist-theme')==='dark',
+  paletteOpen:false, palette:(function(){var p=LS.get('watchlist-palette');return /^t[1-6]$/.test(p||'')?p:'t6';})(),
   colWidths:loadColWidths(),
   filter:{minScore:0,region:[],tags:[],yearStart:'',yearEnd:'',status:''},
   search:'', searchAll:true, sortBy:'time', sortDir:'desc', yearPop:false, yearMode:(LS.get('watchlist-yearmode')==='watch'?'watch':'release'), view:(function(){const v=LS.get('watchlist-view');return v==='table'?'table':'poster';})(), fsSupported:false, fileHandle:null, pendingHandle:null, fileName:null,
   detailItem:null, detailDraft:false, draftCat:'', tagOpen:false, importOpen:false, statusMsg:'', moveOpen:false, statusUndo:null, confirmDel:null, confirmName:null, dupReturn:null,
+  /* 必填项强提醒：保存时片名/类型缺失，用 confirm 风格弹窗明确拦截（field:'name'|'cat'） */
+  requireAlert:null,
   /* 统计页数据钻取：统一走弹窗，不在卡片里就地展开票据（kind:'person' 为人物作品集） */
   dashModal:null,
   /* 热门发现：联网前必须弹确认，未确认前 items 恒为空、不发任何请求 */
@@ -2866,12 +3409,14 @@ function renderShell(){
           '<button class="v-btn v-btn--txt" id="statsBtn" data-action="view" data-value="stats" aria-selected="false" title="数据统计（独立页）" aria-label="数据统计">'+icon('chart')+'数据统计</button>'+
         '</span></div>'+
         '<div class="guide-bar" id="guideBar" role="note" aria-label="首次使用导览">'+
-          '<b>初次使用？</b><span>从这几处开始：</span>'+
-          '<button type="button" class="btn tiny" data-action="add" title="新建一条观影记录">新增条目</button>'+
-          '<button type="button" class="btn tiny" data-action="guideVol" title="切到剧集卷，看看三卷怎么分">三卷清单</button>'+
-          '<button type="button" class="btn tiny" data-action="guideStats" title="打开数据统计看板">统计看板</button>'+
-          '<button type="button" class="btn tiny" data-action="guideRandom" title="从清单里随机挑一部">随机选片</button>'+
+          '<div class="guide-lead"><b>初次使用？</b><span>从这几处开始，看一遍就懂，随时可关。</span></div>'+
+          '<div class="guide-acts">'+
+          '<button type="button" class="btn tiny primary" data-action="add" title="新建一条观影记录">新增条目</button>'+
+          '<button type="button" class="btn tiny ghost" data-action="guideVol" title="切到剧集卷，看看三卷怎么分">三卷清单</button>'+
+          '<button type="button" class="btn tiny ghost" data-action="guideStats" title="打开数据统计看板">统计看板</button>'+
+          '<button type="button" class="btn tiny ghost" data-action="guideRandom" title="从清单里随机挑一部">随机选片</button>'+
           '<button type="button" class="btn tiny ghost guide-x" data-action="guideClose" aria-label="关闭首次导览" title="关闭，之后不再显示">×</button>'+
+          '</div>'+
         '</div>'+
         '<div id="selBar" class="sel-bar"></div>'+
         '<div class="tw" id="tableWrap"></div>'+
@@ -2973,10 +3518,15 @@ function updateChrome(){
   }
   const tb=document.getElementById('themeBtn');
   if(tb)tb.textContent=state.isDark?'灯箱':'暗房';
+  const pb=document.getElementById('paletteBtn');
+  if(pb)pb.classList.toggle('on',state.paletteOpen);
 }
 /* ---------- 卷册栏 + 筛选 ---------- */
 function renderSidebar(){
-  const list=currentList();
+  /* 地区/题材候选（及状态计数）必须跟随当前作用域：切「全卷」时 searchAll=true，
+     此时 currentList() 仍指向切卷前的那一卷，候选会停在旧卷不更新；按 filteredList/
+     scopeTotal 的同口径改取 allItems()，三卷切换与全卷才一致。 */
+  const list=(state.searchAll&&state.db)?allItems():currentList();
   /* 地区 / 题材：复合标签（如「中国大陆/中国香港」）不再整体出现，
      已有独立标签的段直接省掉，缺独立标签的段拆成单值补上 */
   const regions=filterValues([...new Set(list.map(i=>i.region).filter(Boolean))]);
@@ -3007,7 +3557,7 @@ function renderSidebar(){
   const cats=[['all','全卷'],['movie','电影'],['drama','剧集'],['variety','综艺']];
   const counts={movie:state.db.movieList.length,drama:state.db.dramaList.length,variety:state.db.varietyList.length};
   const total=counts.movie+counts.drama+counts.variety;
-  /* 状态分段：计数按当前卷全量算，不受状态筛选本身影响，否则点进去数字会跳 */
+  /* 状态分段：计数按当前作用域全量算（全卷=三卷），不受状态筛选本身影响，否则点进去数字会跳 */
   const sc=statusCounts(list);
   const seg=[['','全部',list.length],['wish','想看',sc.wish],['watching','在看',sc.watching],['watched','看过',sc.watched],['dropped','弃剧',sc.dropped]];
   /* 筛选三组（评分 / 地区 / 题材）默认折叠成一行标题，点开才展开；
@@ -3044,7 +3594,10 @@ function renderSidebar(){
     '<div class="rail-foot">'+
       '<button class="rail-link" data-action="reset">'+icon('rotate')+'<span>清除筛选</span></button>'+
       '<button class="rail-link" data-action="tagmanage">'+icon('tags')+'<span>预设标签</span></button>'+
-      '<button class="rail-link danger" data-action="clear">'+icon('trash')+'<span>'+(state.searchAll?'清空全卷':'清空本卷')+'</span></button>'+
+      /* 危险操作独立成组：与常规操作拉开层级，减少误触（P0 无障碍） */
+      '<div class="rail-danger">'+
+        '<button class="rail-link danger" data-action="clear" aria-label="'+(state.searchAll?'清空全卷':'清空本卷')+'，需二次确认">'+icon('trash')+'<span>'+(state.searchAll?'清空全卷':'清空本卷')+'</span></button>'+
+      '</div>'+
     '</div>';
 }
 /* ---------- 单元格 ---------- */
@@ -3058,14 +3611,20 @@ function cellDisplay(field,item){
     case 'director': return one(item.director);
     case 'cast': return one(item.cast);
     case 'region': return one(item.region);
-    case 'tags': return item.tags.length?item.tags.map(t=>'<span class="tag">'+hl(t)+'</span>').join(''):'<span class="ph">—</span>';
+    case 'tags': return item.tags.length?item.tags.map(t=>'<span class="tag genre-pill">'+hl(t)+'</span>').join(''):'<span class="ph">—</span>';
     case 'duration': return item.duration?'<span class="num">'+hl(item.duration)+'</span>':'<span class="ph">—</span>';
     case 'releaseDate': return item.releaseDate?'<span class="num">'+hl(item.releaseDate)+'</span>':'<span class="ph">—</span>';
     case 'watchDate': return item.watchDate?'<span class="num">'+hl(item.watchDate)+'</span>':'<span class="ph">—</span>';
     case 'recommend': return item.recommend
-      ? (item.recommend>=KEEP_RECOMMEND
-          ? '<span class="num mark">'+hl(fmtNum(item.recommend))+'</span>'
-          : '<span class="num">'+hl(fmtNum(item.recommend))+'</span>')
+      ? (function(){
+          const hi=item.recommend>=KEEP_RECOMMEND, mid=!hi&&item.recommend>=7;
+          const tier=hi?'高分':(mid?'中等':'偏低');
+          const cls=hi?'score-hi':(mid?'score-mid':'score-lo');
+          /* P2 语义补强：三档不只靠底色/字色区分，title + aria-label 双通道；
+             视觉宽度不动（48px 列放不下多余文字），读屏与悬浮可得档位。 */
+          return '<span class="num score-badge '+cls+'" title="我的评分 '+fmtNum(item.recommend)+' 分 · '+tier+'" '+
+                 'aria-label="我的评分 '+fmtNum(item.recommend)+' 分，'+tier+'">'+hl(fmtNum(item.recommend))+'</span>';
+        })()
       : '<span class="ph">—</span>';
     case 'review': return item.review?'<span class="clamp c2">'+hl(item.review)+'</span>':'<span class="ph">—</span>';
     case 'comment': return item.comment?'<span class="clamp c2">'+hl(item.comment)+'</span>':'<span class="ph">—</span>';
@@ -3134,10 +3693,12 @@ function renderTable(){
       state.filter.yearStart||state.filter.yearEnd||state.filter.status;
     if(kw||fActive){
       wrap.innerHTML='<div class="empty"><p class="empty-t">没有匹配的条目。</p>'+
-        '<p class="empty-s">换个关键词，或点左侧「清除筛选」重置条件。</p></div>';
+        '<p class="empty-s">换个关键词，或清空当前筛选条件。</p>'+
+        '<button type="button" class="btn tiny empty-act" data-action="reset">清除筛选</button></div>';
     }else{
       wrap.innerHTML='<div class="empty"><p class="empty-t">这卷还没有记录。</p>'+
-        '<p class="empty-s">点右上「新增条目」，从第一帧开始。</p></div>';
+        '<p class="empty-s">新增一条，从第一帧开始。</p>'+
+        '<button type="button" class="btn tiny primary empty-act" data-action="add">新增条目</button></div>';
     }
     updateInfo();return;
   }
@@ -3147,7 +3708,8 @@ function renderTable(){
   wrap.style.setProperty('--sel-w',showSel?'34px':'0px');
   wrap.style.setProperty('--idx-w',state.colWidths.idx+'px');
   wrap.style.setProperty('--cov-w',state.colWidths.cover+'px');
-  let html='<table class="sheet-table"><colgroup>'+
+  const sortName={time:'时间',score:'评分',name:'名称'}[state.sortBy]||'时间';
+  let html='<table class="sheet-table" aria-label="观影条目列表，当前按'+sortName+(state.sortDir==='desc'?'降序':'升序')+'排列"><colgroup>'+
     (showSel?'<col style="width:34px">':'')+
     '<col data-col="idx" style="width:'+state.colWidths.idx+'px">'+
     cols.map(c=>typeof c[3]==='number'?'<col data-col="'+c[0]+'" style="width:'+c[3]+'px">':'<col data-col="'+c[0]+'" style="width:auto">').join('')+
@@ -3192,10 +3754,12 @@ function posterHtml(){
       state.filter.yearStart||state.filter.yearEnd||state.filter.status;
     if(kw||fActive){
       return '<div class="empty"><p class="empty-t">没有匹配的条目。</p>'+
-        '<p class="empty-s">换个关键词，或点左侧「清除筛选」重置条件。</p></div>';
+        '<p class="empty-s">换个关键词，或清空当前筛选条件。</p>'+
+        '<button type="button" class="btn tiny empty-act" data-action="reset">清除筛选</button></div>';
     }
     return '<div class="empty"><p class="empty-t">这卷还没有记录。</p>'+
-      '<p class="empty-s">点右上「新增条目」，从第一帧开始。</p></div>';
+      '<p class="empty-s">新增一条，从第一帧开始。</p>'+
+      '<button type="button" class="btn tiny primary empty-act" data-action="add">新增条目</button></div>';
   }
   const stClass={wish:'p-wish',watching:'p-watching',watched:'p-watched'};
   const act=state.selMode?'toggle-sel':'detail';
@@ -3816,13 +4380,6 @@ function splitTitleLine(line){
     }
   }
   return {name:s,original:''};
-}
-function cleanTitle(line){
-  let s=String(line||'').trim();
-  s=s.replace(/[（(\[]\s*(?:19|20)\d{2}[^）)\]]*[）)\]]\s*$/,'').trim();
-  const zh=s.match(/^[\u4e00-\u9fa5][\u4e00-\u9fa5·：:！？、\s0-9]*/);
-  if(zh&&zh[0].trim().length>=2)return zh[0].trim();
-  return s;
 }
 function guessCategory(o){
   const s=(o.tags||[]).join(' ')+' '+(o.duration||'');
@@ -4692,7 +5249,7 @@ function detailCoverHtml(it){
     '<div class="a-archive">'+
       '<dl>'+
         arcRow('编号', isDraft?'保存后生成':arcNo(it), 'arc-code')+
-        arcRow('类型', cat)+
+        arcRow('', cat)+
         arcRow('观看', it.watchDate||'—')+
       '</dl>'+
     '</div>'+
@@ -4700,7 +5257,7 @@ function detailCoverHtml(it){
       '<button class="btn tiny" data-action="pickCover" data-id="'+esc(it.id)+'">'+(it.cover?'换封面':'加封面')+'</button>'+
       (it.cover?'<button class="btn tiny" data-action="delCover" data-id="'+esc(it.id)+'">移除封面</button>':'')+
       '<div class="move-wrap type-pick'+(state.detailDraft&&!state.draftCat?' need':'')+'">'+
-        '<button class="foot-btn" data-action="moveOpen" aria-haspopup="true" aria-expanded="'+(state.moveOpen?'true':'false')+'">类型'+icon('chev')+'</button>'+
+        '<button class="foot-btn" data-action="moveOpen" aria-haspopup="true" aria-expanded="'+(state.moveOpen?'true':'false')+'">'+esc(cat)+icon('chev')+'</button>'+
         (state.moveOpen?moveMenuHtml(it):'')+
       '</div>'+
     '</div>'+
@@ -5029,7 +5586,7 @@ function renderModals(){
       '<hr class="confirm-rule"/>'+
       '<div class="confirm-acts">'+
         '<button class="confirm-cancel" data-action="delCancel" type="button">取消</button>'+
-        '<button class="confirm-del" data-action="delConfirm" type="button">删除</button>'+
+        '<button class="confirm-del confirm-destructive" data-action="delConfirm" type="button">删除</button>'+
       '</div>'+
     '</article></div>';
   }
@@ -5148,6 +5705,7 @@ function onClick(e){
     /* 遮罩内有关闭按钮的弹窗：点遮罩一律不关，必须按 X 或 Esc。
        删除确认（无 X，只有取消/删除）不在此列，点遮罩仍等于取消。 */
     if(e.target.querySelector('[aria-label="关闭"]'))return;
+    if(state.requireAlert){state.requireAlert=null;renderModals();return;}
     if(e.target.classList.contains('paste-mask')){state.paste.open=false;renderModals();}
     else if(e.target.classList.contains('pk-mask')){closePicker();}
     else if(state.confirmName){state.confirmName=null;renderModals();}
@@ -5193,6 +5751,7 @@ function onDocKey(e){
     return;
   }
   if(e.key!=='Escape')return;
+  if(state.requireAlert){ state.requireAlert=null; renderModals(); return; }
   if(state.yearPop){ state.yearPop=false; renderYear(); return; }
   if(state.selMode){ state.selMode=false; state.sel=[]; renderControls(); renderTable(); renderSelBar(); return; }
   if(state.picker.open){ closePicker(); return; }
@@ -5793,7 +6352,7 @@ function toggleChip(type,val){
 function openDetail(id){state.detailItem=getItem(id);state.moveOpen=false;renderModals();}
 function closeModal(){
   if(restoreDupReturn())return;   /* 从重复片名提示点进来的卡：关掉就接回原流程 */
-  state.dashModal=null;state.detailItem=null;state.detailDraft=false;state.draftCat='';state.tagOpen=false;state.importOpen=false;state.moveOpen=false;state.trashOpen=false;state.importPreview=null;state.paste.open=false;writerReset();renderModals();
+  state.dashModal=null;state.detailItem=null;state.detailDraft=false;state.draftCat='';state.tagOpen=false;state.importOpen=false;state.moveOpen=false;state.trashOpen=false;state.importPreview=null;state.paste.open=false;state.requireAlert=null;writerReset();renderModals();
 }
 function addPresetTag(){
   const i=document.getElementById('tagInput');if(!i)return;
@@ -5811,6 +6370,64 @@ function toggleTheme(){
   document.documentElement.classList.toggle('dark',state.isDark);
   LS.set('watchlist-theme',state.isDark?'dark':'light');
   renderControls();
+}
+
+/* ---------- 六套主题配色（V2.0.9）---------- */
+const PALETTES=[
+  {k:'t6',n:'暖纸白 · 陶土',dot:'#9E4A35',d:'保留纸感方向，降黄提亮、红色降饱和'},
+  {k:'t1',n:'冷白灰 · 静谧蓝',dot:'#2F6FEB',d:'最稳清爽，长时间看数据不累'},
+  {k:'t2',n:'温润白 · 松石青',dot:'#2A7A64',d:'保留档案感，去掉黄灰，更清透'},
+  {k:'t3',n:'暖灰 · 靛蓝',dot:'#3A5A78',d:'温和暖调，但比米黄干净克制'},
+  {k:'t4',n:'石墨白 · 灰紫',dot:'#5E54C9',d:'媒体库气质，年轻但不轻浮'},
+  {k:'t5',n:'浅石青 · 深海青',dot:'#1F7A8C',d:'冷静护眼，适合数据工具高频使用'}
+];
+function setPalette(k){
+  if(!/^t[1-6]$/.test(k))return;
+  state.palette=k;
+  document.documentElement.setAttribute('data-theme',k);
+  LS.set('watchlist-palette',k);
+  renderPalette();
+  updateChrome();
+  const cur=PALETTES.find(p=>p.k===k);
+  setStatus('主题：'+(cur?cur.n:k)+(state.isDark?' · 暗房':''));
+}
+function renderPalette(){
+  const old=document.getElementById('palettePop');if(old)old.remove();
+  if(!state.paletteOpen)return;
+  const rows=PALETTES.map((p,i)=>
+    '<button type="button" class="palette-item'+(state.palette===p.k?' on':'')+'" data-action="setPalette" data-theme="'+p.k+'" title="'+p.d+'">'+
+      '<span class="pnum">'+(i+1)+'</span>'+
+      '<span class="palette-dot" style="background:'+p.dot+'"></span>'+
+      '<span class="pname">'+p.n+'</span>'+
+      '<span class="pchk">'+(state.palette===p.k?'✓':'')+'</span></button>').join('');
+  const wrap=document.createElement('div');
+  wrap.className='palette-pop';wrap.id='palettePop';
+  wrap.innerHTML='<div class="palette-hd"><b>主题配色</b></div>'+rows;
+  /* 浮层挂在 body、不在 #app 内，点击走不到 app 的 onClick 事件委托，
+     故在这里直接识别配色项并切换；同时阻止冒泡，避免 document 的外部收起监听误关。 */
+  wrap.addEventListener('click',e=>{
+    e.stopPropagation();
+    const it=e.target.closest&&e.target.closest('[data-action="setPalette"]');
+    if(it)setPalette(it.dataset.theme);
+  });
+  document.body.appendChild(wrap);
+  /* 左边缘对齐顶栏「主题」按钮的图标：取图标 svg 的屏幕位置，
+     视口右侧留 8px 余量，窄窗口下回退到 left:16px 不溢出。 */
+  const anchor=document.querySelector('#paletteBtn .ic')||document.getElementById('paletteBtn');
+  if(anchor){
+    const ar=anchor.getBoundingClientRect(),w=wrap.getBoundingClientRect().width;
+    wrap.style.left=Math.max(8,Math.min(Math.round(ar.left),window.innerWidth-w-8))+'px';
+  }
+  /* 点浮层外部收起：延迟一帧注册，避免与本次打开按钮的点击同帧触发 */
+  setTimeout(()=>{
+    if(!state.paletteOpen)return;
+    document.addEventListener('click',function closeOutside(e){
+      document.removeEventListener('click',closeOutside);
+      if(state.paletteOpen&&!document.getElementById('palettePop')?.contains(e.target)){
+        state.paletteOpen=false;renderPalette();updateChrome();
+      }
+    });
+  },0);
 }
 
 /* ---------- 文件存储 ---------- */
@@ -6657,7 +7274,10 @@ function paintSort(){
     const desc=state.sortDir==='desc';
     dir.textContent=desc?'↓':'↑';
     const label={time:'时间',score:'评分',name:'名称'}[state.sortBy]||'时间';
-    dir.title=desc?(label+'：新→旧 / 高→低'):(label+'：旧→新 / 低→高');
+    const descTxt=desc?'新→旧 / 高→低':'旧→新 / 低→高';
+    dir.title=label+'：'+descTxt;
+    /* 无障碍：动态反映当前方向与下一步动作，不用写死的「切换排序方向」 */
+    dir.setAttribute('aria-label','按'+label+'排序，当前'+(desc?'降序':'升序')+'（'+descTxt+'），点击切换为'+(desc?'升序':'降序'));
   }
 }
 
@@ -7035,34 +7655,6 @@ function nextEditableTd(td,dir){
   const ntds=Array.from(nr.querySelectorAll('td[data-field]')).filter(x=>x.dataset.field!=='cover');
   return dir>0?ntds[0]:ntds[ntds.length-1]||null;
 }
-function pasteGrid(td,text){
-  const rows=text.replace(/\r/g,'').split('\n').filter(r=>r!=='').map(r=>r.split('\t'));
-  const trs=Array.from(document.querySelectorAll('#tableWrap tbody tr'));
-  const tr=td.closest('tr'),startRow=trs.indexOf(tr);
-  const tds=Array.from(tr.querySelectorAll('td[data-field]'));
-  const startCol=tds.indexOf(td);
-  if(startRow<0||startCol<0)return;
-  const list=filteredList(),fields=tds.map(x=>x.dataset.field);
-  let n=0;
-  cmdRun('粘贴 '+rows.length+' 行',()=>{
-    rows.forEach((cells,ri)=>{
-      const it=list[startRow+ri];if(!it)return;
-      cells.forEach((v,ci)=>{
-        const f=fields[startCol+ci];if(!f||f==='cover')return;
-        let val=String(v).trim();
-        if(f==='recommend'||f==='douban'){
-          const num=parseFloat(val);if(isNaN(num)||num<0||num>10)return;
-          val=Math.round(num*10)/10;
-        }else if(f==='tags')val=val.split(/[;、,，]/).map(s=>s.trim()).filter(Boolean);
-        else if(f==='duration')val=normDuration(val);
-        if(JSON.stringify(it[f])!==JSON.stringify(val)){it[f]=val;n++;}
-      });
-    });
-  });
-  scheduleSave();renderTable();renderStats();renderSidebar();paintEdge();
-  setStatus('已粘贴：更新 '+n+' 个单元格');
-}
-
 /* ---------- R08 键盘与焦点 ---------- */
 function focusable(root){
   return Array.from(root.querySelectorAll(
@@ -7291,10 +7883,6 @@ function csvImportApply(){
 }
 
 /* ---------- 统计口径 / 排行 / 年历数据（R15/R16/R17） ---------- */
-function statsList(){
-  const scope=(state.db&&state.db.options&&state.db.options.statsScope)||'filtered';
-  return {scope:scope,list:scope==='all'?currentList():filteredList()};
-}
 function splitNames(s){return String(s||'').split(/[、,，;；\/]/).map(x=>x.trim()).filter(Boolean);}
 function rankBy(list,field,split,top){
   const m=new Map();
@@ -7334,39 +7922,46 @@ function annualSharePng(year){
   const st=yearStats(year),W=900,H=1320,c=document.createElement('canvas');
   c.width=W;c.height=H;
   const g=c.getContext('2d');if(!g){setStatus('浏览器不支持生成长图');return;}
-  const dark=document.documentElement.classList.contains('dark');
-  g.fillStyle=dark?'#1A1918':'#FFFFFF';g.fillRect(0,0,W,H);
-  g.fillStyle=dark?'#FF6335':'#B83A14';g.fillRect(0,0,W,8);
-  g.fillStyle=dark?'#F2EEE7':'#1C1A17';
-  g.font='bold 54px "Microsoft YaHei",sans-serif';g.fillText(String(year)+' 观影回顾',56,110);
-  g.font='22px "Microsoft YaHei",sans-serif';g.fillStyle=dark?'#B5ADA0':'#6A655D';
+  /* 颜色与字体全部读当前主题 token：导出长图与界面六套配色保持一致，字体走可商用栈 */
+  const cs=getComputedStyle(document.documentElement),tk=k=>cs.getPropertyValue(k).trim();
+  const ident=tk('--ink')||'#1C1A17';
+  const faint=tk('--ink-3')||'#857D71';
+  const accent=tk('--accent')||'#9E4A35';
+  const panelBg=tk('--panel')||'#FFFFFF';
+  const panel2=tk('--panel-2')||'#F4F2ED';
+  const F="'Noto Sans SC','Source Han Sans SC','Microsoft YaHei',sans-serif";
+  g.fillStyle=panelBg;g.fillRect(0,0,W,H);
+  g.fillStyle=accent;g.fillRect(0,0,W,8);
+  g.fillStyle=ident;
+  g.font='bold 54px '+F;g.fillText(String(year)+' 观影回顾',56,110);
+  g.font='22px '+F;g.fillStyle=faint;
   g.fillText('口径：观看日期落在该年的全部条目（共 '+st.count+' 条）',56,152);
-  g.font='bold 86px "Microsoft YaHei",sans-serif';g.fillStyle=dark?'#F2EEE7':'#1C1A17';
+  g.font='bold 86px '+F;g.fillStyle=ident;
   g.fillText(String(st.count),56,270);
-  g.font='24px "Microsoft YaHei",sans-serif';g.fillText('部 / 集',210,270);
+  g.font='24px '+F;g.fillText('部 / 集',210,270);
   g.fillText(st.avg?st.avg.toFixed(1):'—',360,270);
   g.fillText('平均分',470,270);
   let y=340;
-  g.font='bold 28px "Microsoft YaHei",sans-serif';g.fillText('按月分布',56,y);y+=24;
+  g.font='bold 28px '+F;g.fillText('按月分布',56,y);y+=24;
   const mx=Math.max(1,...st.months);
   st.months.forEach((v,i)=>{
     const yy=y+i*34;
-    g.font='18px "Microsoft YaHei",sans-serif';g.fillStyle=dark?'#B5ADA0':'#756A5D';
+    g.font='18px '+F;g.fillStyle=faint;
     g.fillText((i+1)+'月',56,yy);
-    g.fillStyle=dark?'#2A2624':'#F4F2ED';g.fillRect(120,yy-16,640,16);
-    g.fillStyle=dark?'#FF6335':'#B83A14';g.fillRect(120,yy-16,Math.max(2,Math.round(v/mx*640)),16);
-    g.fillStyle=dark?'#F2EEE7':'#1C1A17';g.fillText(String(v),775,yy-2);
+    g.fillStyle=panel2;g.fillRect(120,yy-16,640,16);
+    g.fillStyle=accent;g.fillRect(120,yy-16,Math.max(2,Math.round(v/mx*640)),16);
+    g.fillStyle=ident;g.fillText(String(v),775,yy-2);
   });
   y+=12*34+40;
-  g.font='bold 28px "Microsoft YaHei",sans-serif';g.fillStyle=dark?'#F2EEE7':'#1C1A17';
+  g.font='bold 28px '+F;g.fillStyle=ident;
   g.fillText('年度高分',56,y);y+=46;
-  g.font='24px "Microsoft YaHei",sans-serif';
+  g.font='24px '+F;
   st.top.forEach((it,i)=>{
-    g.fillStyle=dark?'#FF6335':'#B83A14';g.fillText(fmtNum(it.recommend),56,y+i*44);
-    g.fillStyle=dark?'#F2EEE7':'#1C1A17';g.fillText(String(it.name||'未命名').slice(0,18),150,y+i*44);
+    g.fillStyle=accent;g.fillText(fmtNum(it.recommend),56,y+i*44);
+    g.fillStyle=ident;g.fillText(String(it.name||'未命名').slice(0,18),150,y+i*44);
   });
   y+=5*44+30;
-  g.font='18px "Microsoft YaHei",sans-serif';g.fillStyle=dark?'#857D71':'#A29D94';
+  g.font='18px '+F;g.fillStyle=faint;
   g.fillText('电影时长合计 '+st.minutes+' 分钟 · 剧集合计 '+st.episodes+' 集',56,y+30);
   g.fillText('由「观影清单」本地生成 · 数据未上传',56,y+62);
   c.toBlob(b=>{if(b){download('观影清单-'+year+'年度回顾.png',b,'image/png');setStatus('年度长图已生成');}},'image/png');
@@ -7407,6 +8002,7 @@ function closePanels(){
     state[k]=k==='csvPreview'||k==='conflict'||k==='randomPick'?null:false;
   });
   state.orphanArmed=false;
+  if(state.paletteOpen){state.paletteOpen=false;renderPalette();updateChrome();}
   renderModals();
   return was;
 }
@@ -7533,14 +8129,14 @@ function infoHtml(){
        ['会自动保存吗？','改动约 0.6 秒后自动写入；每次保存前自动留一份历史版本到 backups/（按天，留最近 3 天）。'],
        ['误删了怎么恢复？','工具箱 → 回收站可恢复；更早的版本用工具箱 → 历史版本一键还原。'],
        ['不联网能用吗？','能。密钥只是可选的网络查片；不配密钥时用查片录入 → 粘贴解析，完全离线。'],
-       ['怎么换灯箱 / 暗房？','顶栏「暗房 / 灯箱」按钮切换，选择记在本机。']]
+       ['怎么换主题配色 / 灯箱暗房？','顶栏「主题」切 6 套主题配色，「暗房 / 灯箱」切昼夜，选择都记在本机。']]
       .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('');
   }else{
     body='<p class="x-note">一款本地优先、免安装的桌面观影记录工具。电影 / 剧集 / 综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。</p>'+
       [['软件版本',APP_VERSION],['数据版本','v'+SCHEMA_VERSION],
        ['数据位置','本文件夹 · 观影清单.json / covers/ / backups/'],
        ['密钥位置','settings.json（与清单分离，备份与导出都不含）'],
-       ['主题','顶栏「暗房 / 灯箱」切换，记在本机'],
+       ['主题','顶栏「主题」切 6 套主题配色，「暗房 / 灯箱」切昼夜，均记在本机'],
        ['项目主页','待配置（主页地址确定后补上）'],
        ['问题与反馈','待配置（反馈入口确定后补上）']]
       .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('');
@@ -8020,24 +8616,28 @@ function flashSaved(){
 }
 function saveExtra(id){
   const it=getItem(id);if(!it)return;
-  if(state.detailDraft && state.detailItem && String(id)===String(state.detailItem.id)){
-    if(!state.draftCat){
-      setStatus('请先点「类型」选电影 / 剧集 / 综艺，再保存');
-      const pk=document.querySelector('#modals .card--detail .type-pick');
-      if(pk){pk.classList.add('need');setTimeout(()=>pk.classList.remove('need'),1500);}
-      return;
-    }
-    /* 类型已选：draft 转正式条目写进目标卷，随后照常收集字段保存 */
-    cmdRun('新增条目',()=>{ (state.db[LIST_KEY[state.draftCat]]||[]).unshift(it); });
-    state.detailDraft=false;
+  const isDraft=state.detailDraft&&state.detailItem&&String(id)===String(state.detailItem.id);
+  /* 必填校验（强提醒）：类型未选 → 弹窗拦截；片名空 → 弹窗拦截。
+     两项都可能缺时先提示类型——类型决定写入哪卷，是更前置的必填项。 */
+  if(isDraft&&!state.draftCat){
+    state.requireAlert={field:'cat',id:id};renderModals();return;
   }
   const root=document.querySelector('#modals .ex-fold');if(!root)return;
   const txt=['name','originalName','channel','edition','place'];
   const num=['rewatch','episodeCur','episodeTotal'];
   const vals={};
   txt.forEach(f=>{const el=root.querySelector('[data-xf="'+f+'"]');if(el)vals[f]=String(el.value||'').trim().slice(0,80);});
-  /* 片名是顶部标题：清空时回退原名，不按确定把片名抹成空白 */
-  if(!vals.name)vals.name=it.name;
+  /* 片名必填：旧逻辑清空时静默回退「新条目」，会堆积重名污染判重/导出，改为弹窗强提醒拦截。
+     draft 初始占位名「新条目」也视为未填——防止不改就点保存。 */
+  const nm=(vals.name||'').trim();
+  if(!nm||(isDraft&&nm==='新条目')){
+    state.requireAlert={field:'name',id:id};renderModals();return;
+  }
+  if(isDraft){
+    /* 类型已选：draft 转正式条目写进目标卷，随后照常收集字段保存 */
+    cmdRun('新增条目',()=>{ (state.db[LIST_KEY[state.draftCat]]||[]).unshift(it); });
+    state.detailDraft=false;
+  }
   num.forEach(f=>{const el=root.querySelector('[data-xf="'+f+'"]');if(el)vals[f]=Math.max(0,Math.min(9999,Number(el.value)||0));});
   /* 我的评分 / 豆瓣分：空 = 清除，填了限到 0–10 一位小数 */
   ['recommend','douban'].forEach(f=>{
@@ -8067,6 +8667,11 @@ function saveExtra(id){
 /* ---------- 包装既有函数 ---------- */
 const _renderModals=renderModals;
 renderModals=function(){
+  /* P1 消除闪烁：同一弹窗连续重建时抑制入场动画重放。
+     记录重建前是否已有弹窗；本次仍有内容 → 是"更新"不是"打开"。
+     首次打开与关闭再开（旧 DOM 空）照常播放；只动动画不碰滚动位置。 */
+  const _mBefore=document.getElementById('modals');
+  const hadDialog=!!(_mBefore&&_mBefore.querySelector('.mask > .card'));
   _renderModals();
   const m=document.getElementById('modals');if(!m)return;
   let extra='';
@@ -8085,6 +8690,20 @@ renderModals=function(){
   if(state.csvPreview)extra+=csvHtml();
   if(state.conflict)extra+=conflictHtml();
   if(state.randomPick!==null&&state.randomPick!==undefined)extra+=randomHtml();
+  /* 必填项强提醒：复用 confirm 外壳，作为最后追加项叠在最上层。
+     图标与标题并排、明确文案 + 单一「知道了」动作，关闭后聚焦缺失字段。 */
+  if(state.requireAlert){
+    const ra=state.requireAlert, cat=ra.field==='cat';
+    extra+='<div class="mask alert-mask"><article class="card confirm alert-card" role="alertdialog" aria-modal="true" aria-label="必填项提醒">'+
+      '<div class="alert-head"><div class="alert-badge" aria-hidden="true">!</div>'+
+      '<h2 class="confirm-title">'+(cat?'还没选类型':'还没填片名')+'</h2></div>'+
+      '<p class="confirm-desc">'+(cat
+        ?'新条目必须属于<b>电影 / 剧集 / 综艺</b>其中一卷，才能确定存到哪里。请点下方按钮，然后选一个类型再保存。'
+        :'片名是条目的唯一标识，<b>判重、搜索、导出都靠它</b>。留空会变成一堆「新条目」，无法分辨也无法查重。请填好片名再保存。')+'</p>'+
+      '<hr class="confirm-rule"/>'+
+      '<div class="confirm-acts"><button class="confirm-del alert-ok" data-action="requireAlertClose" type="button">知道了</button></div>'+
+    '</article></div>';
+  }
   if(extra)m.insertAdjacentHTML('beforeend',extra);
   /* 随机选片简介：只有真被三行截断（内容溢出）才亮出「……更多」 */
   fitRandomSyn(m);
@@ -8113,6 +8732,10 @@ renderModals=function(){
     });
   });
   hardenImages(m);
+  /* P1：同一弹窗更新时，所有 mask/card 抑制入场动画（含 IIFE 追加的工具箱等） */
+  if(hadDialog&&m.children.length){
+    m.querySelectorAll('.mask,.card,.dup-mask').forEach(el=>{el.style.animation='none';});
+  }
   syncModalFocus();
 };
 
@@ -8136,11 +8759,6 @@ renderTable=function(){
 const ST_DIM_ZH={director:'导演',cast:'演员',tags:'题材',region:'地区',film:'影片'};
 function stNum(v){const n=Number(v);return isFinite(n)?n:0;}
 function stMinutes(it){const m=String(it.duration||'').match(/(\d+)\s*分钟/);return m?Number(m[1]):0;}
-function stEpisodeCount(it){
-  const d=String(it.duration||'');
-  if(/^\d+$/.test(d))return Number(d);
-  const m=d.match(/(\d+)\s*集/);return m?Number(m[1]):0;
-}
 function stDecade(it){const y=relYear(it);return y?Math.floor(y/10)*10+'s':'未标年份';}
 function stDiff(it){
   const a=stNum(it.recommend),b=stNum(it.douban);
@@ -8191,23 +8809,6 @@ function stCountBy(list,field,split){
   });
   return Array.from(m.entries()).sort((a,b)=>b[1]-a[1]);
 }
-function stScoreRank(list,dim){
-  const m=new Map();
-  list.forEach(it=>{
-    const r=stNum(it.recommend);
-    const raw=dim==='film'?[it.name||'未命名']:it[dim];
-    const vals=Array.isArray(raw)?raw.flatMap(tagParts)
-      :(dim==='director'||dim==='cast')?splitNames(raw):tagParts(raw);
-    vals.filter(Boolean).forEach(v=>{
-      const e=m.get(v)||{n:0,sum:0,c:0};
-      e.n++;if(r>0){e.sum+=r;e.c++;}
-      m.set(v,e);
-    });
-  });
-  return Array.from(m.entries()).filter((p)=>p[1].c>0)
-    .map((p)=>[p[0],Math.round(p[1].sum/p[1].c*10)/10,p[1].n])
-    .sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,10);
-}
 function stMatch(it,dim,val){
   switch(dim){
     case 'score': {
@@ -8226,77 +8827,7 @@ function stMatch(it,dim,val){
 /* ---------- 印样格阵：全页唯一图形语法（无横条 / 无柱 / 无雷达） ----------
    pairs 形状：[label, value, shown?, shortLabel?, tip?]
    密度分档按组内最大值归一化，opacity 档位固定，朱红不参与分档。 */
-let _stUid=0;
-function stUid(){return 'stu'+(++_stUid);}
-function stTone(v,max){
-  const n=Number(v)||0;
-  if(n<=0||max<=0)return '';
-  if(n>=max)return 'd4';
-  const r=n/max;
-  return r>=.67?'d3':(r>=.33?'d2':'d1');
-}
-function stShare(n,total){
-  if(!total)return '0%';
-  const p=Number(n)/total*100;
-  return (p>0&&p<1)?'<1%':Math.round(p)+'%';
-}
-function stCard(title,body,opt){
-  opt=opt||{};
-  return '<div class="st-card"><div class="st-card-h"><h4>'+esc(title)+'</h4>'+
-    (opt.meta?'<small>'+esc(opt.meta)+'</small>':'')+'</div>'+
-    (opt.legend===false?'':'<p class="st-legend">'+
-      '<span class="lg-light">格越黑＝记录越密；朱红左缘＝当前选中</span>'+
-      '<span class="lg-dark">格越亮＝记录越密；金左缘＝当前选中</span></p>')+
-    body+'</div>';
-}
-function stLat(ds,pairs,opt){
-  opt=opt||{};
-  if(!pairs||!pairs.length)return '<p class="none">暂无数据</p>';
-  const max=Math.max(0,...pairs.map(p=>Number(p[1])||0));
-  const total=pairs.reduce((n,p)=>n+Math.abs(Number(p[1])||0),0);
-  return '<div class="lat '+(opt.cls||'')+'">'+pairs.map(function(p){
-    const label=String(p[0]),v=Number(p[1])||0;
-    const shown=p[2]!=null?String(p[2]):fmtNum(v);
-    const short=p[3]!=null?String(p[3]):label;
-    const tone=stTone(v,max),id=stUid();
-    const tip=p[4]||((opt.title||'计数')+'：'+label+'，'+v+' '+(opt.unit||'次')+
-      '，占比 '+stShare(Math.abs(v),total));
-    const act=opt.dim?(' data-action="statsDrill" data-dim="'+esc(opt.dim)+
-      '" data-val="'+esc(label)+'"'):'';
-    const k=(opt.mode==='plain'||opt.mode==='name')?'':'<span class="lat-k">'+esc(short)+'</span>';
-    const klass='lat-c'+(tone?' '+tone:' zero')+(opt.dim?' st-hot':'')+(opt.dim===label?' on':'');
-    return '<div class="lat-i'+(stOpts().drillAnchor===id?' on':'')+'" id="'+id+'">'+
-      '<button type="button" class="'+klass+'"'+act+(opt.dim?
-        ' role="button" tabindex="0"':' tabindex="-1"')+
-      ' title="'+esc(tip)+'" aria-label="'+esc(tip)+'" data-st-id="'+id+'">'+
-      k+'<b class="lat-v">'+esc(shown)+'</b></button>'+
-      (opt.dim?stDrill(ds,id):'')+'</div>';
-  }).join('')+'</div>';
-}
 /* 就地票据：只挂在触发单元自己的 .lat-i / .rank-i 里，手风琴由 drillAnchor 保证唯一 */
-function stDrill(ds,anchor){
-  const o=stOpts(),d=o.drill;
-  if(!d||!o.drillAnchor||o.drillAnchor!==anchor)return '';
-  const rows=ds.rows.filter(r=>stMatch(r.it,d.dim,d.val));
-  return '<div class="st-drill" id="stDrill"><div class="st-drill-h">'+
-    '<b>子集 · '+esc(d.val)+' · '+rows.length+' 部 / 全集 '+ds.list.length+' 部</b>'+
-    '<button class="btn tiny" data-action="statsDrillClose">关闭</button></div>'+
-    (rows.length?'<div class="st-drill-list">'+rows.slice(0,40).map(r=>
-      '<button class="st-link st-drill-item" data-action="statsOpenItem" data-id="'+esc(r.it.id)+
-        '" data-cat="'+esc(LIST_TO_CAT[r.k]||'movie')+'"><span class="st-drill-name">'+
-        esc(r.it.name||'未命名')+'</span><span>'+
-        esc(r.it.recommend?fmtNum(r.it.recommend):'—')+'</span></button>').join('')+
-      '</div>':'<p class="none">这个子集没有匹配的条目。</p>')+
-    '<div class="st-drill-acts">'+
-      '<button class="btn tiny" data-action="statsSubsetOnly">仅看这 '+rows.length+' 部明细</button>'+
-      '<button class="btn tiny" data-action="statsSubsetClear">清除子集</button>'+
-    '</div></div>';
-}
-function stSec(n,title,desc,body){
-  return '<section class="st-sec"><div class="st-sec-h">'+
-    '<span class="st-sec-n">'+n+'</span><h3>'+esc(title)+'</h3>'+
-    (desc?'<p>'+esc(desc)+'</p>':'')+'</div>'+body+'</section>';
-}
 /* 口径控件注入标题行 #statsHdTools：id / data-action 与既有 onChange、doAction 完全一致 */
 function stCtrlTools(ds){
   const o=stOpts(),years=stYears();
@@ -8322,326 +8853,11 @@ function stCtrlTools(ds){
     '<button class="btn tiny" data-action="statsExportCsv">导出 CSV</button>';
 }
 /* 01 观看画像：一句真值结论 + 5 数字卡 + 3 枚最爱印章 */
-function stHero(ds){
-  const list=ds.list,rated=list.filter(it=>stNum(it.recommend)>0);
-  const avg=rated.length?rated.reduce((n,it)=>n+stNum(it.recommend),0)/rated.length:0;
-  const y=new Date().getFullYear();
-  const yCount=list.filter(it=>watchYear(it)===y).length;
-  const tags=stCountBy(list,'tags',false);
-  const dec=new Map();
-  list.forEach(it=>{const k=stDecade(it);dec.set(k,(dec.get(k)||0)+1);});
-  const decTop=Array.from(dec.entries()).sort((a,b)=>b[1]-a[1])[0];
-  const dirTop=stCountBy(list,'director',true)[0];
-  const filmTop=rated.slice().sort((a,b)=>stNum(b.recommend)-stNum(a.recommend))[0];
-  const b=v=>'<b>'+esc(v)+'</b>';
-  let concl;
-  if(!list.length){
-    concl='当前口径还没有记录，换个卷册或时间范围再看看。';
-  }else if(!tags.length&&!decTop){
-    concl='本次看了 '+b(list.length)+' 部，均分 '+b(avg?avg.toFixed(1):'—')+'，题材与年代还没填全。';
-  }else{
-    concl='你'+(yCount?'本年':'本次')+'看了 '+b(yCount||list.length)+' 部，均分 '+b(avg?avg.toFixed(1):'—')+
-      '，最偏爱 '+b(tags.length?tags[0][0]:'未标题材')+' 与 '+
-      b(decTop?decTop[0]:'未标年份')+'。';
-  }
-  const mins=list.reduce((n,it)=>n+stMinutes(it),0);
-  const rate=list.length?Math.round(rated.length/list.length*100):0;
-  const hours=mins?Math.round(mins/60):0;
-  /* 年度峰值：按观看年份分组取条数最大者（真算，不写死 2026） */
-  const byYear=new Map();
-  list.forEach(it=>{const wy=watchYear(it);if(wy)byYear.set(wy,(byYear.get(wy)||0)+1);});
-  let peak={year:0,n:0};
-  byYear.forEach((n,wy)=>{if(n>peak.n||(n===peak.n&&wy>peak.year))peak={year:wy,n:n};});
-  const hasPeak=peak.n>0;
-  const k=(label,val,sub)=>'<div class="st-kpi"><span class="st-kpi-l">'+esc(label)+'</span>'+
-    '<b class="st-kpi-v">'+esc(val)+'</b><span class="st-kpi-s">'+esc(sub)+'</span></div>';
-  /* 第 4 张：年度峰值，HTML 默认写终值，JS 起跳才置 0（渐进增强） */
-  const kPeak='<div class="st-kpi peak" aria-label="'+
-    esc(hasPeak?('年度峰值 '+peak.n+' 部，'+peak.year+' 年，有观看日期的记录'):'年度峰值，当前口径无观看日期记录')+'">'+
-    '<span class="st-kpi-l">年度峰值</span>'+
-    '<b class="st-kpi-v" aria-hidden="true"'+(hasPeak?
-      ' data-count="'+peak.n+'" data-year="'+peak.year+'"':'')+'>'+(hasPeak?peak.n:'—')+'</b>'+
-    '<span class="st-kpi-s">'+(hasPeak?peak.year+' 年 · 有观看日期的记录':'当前口径无观看日期记录')+'</span></div>';
-  const stamp=(label,name,note)=>'<div class="stamp"><span class="stamp-star" aria-hidden="true">★</span>'+
-    '<small>'+esc(label)+'</small>'+
-    '<b title="'+esc(name)+'">'+esc(name)+'</b><em>'+esc(note)+'</em></div>';
-  const filmUse=filmTop?list.filter(it=>it.name===filmTop.name).length:0;
-  const warn=list.length<10?'<div class="st-warn">样本量较少（'+list.length+
-    ' 条）：主流年度报告一般要求至少 10 条，下面的排行仅供参考。</div>':'';
-  return '<p class="st-hero-concl">'+concl+'</p>'+warn+
-    '<div class="st-kpis">'+
-      k('累计观影',String(list.length),ds.catLabel)+
-      k('我的平均分',avg?avg.toFixed(1):'—',rated.length+' 条已评分 · '+rate+'%')+
-      k('累计片长约',fmtNum(mins)+' 分钟',hours?('约 '+hours+' 小时 · 仅计写明片长'):'仅计写明片长的条目')+
-      kPeak+
-    '</div>'+
-    '<div class="st-stamps">'+
-      stamp('最爱影片',filmTop?(filmTop.name||'未命名'):'—',
-        filmTop?('评分 '+fmtNum(filmTop.recommend)+' · '+filmUse+' 次'):'暂无')+
-      stamp('最爱导演',dirTop?dirTop[0]:'—',dirTop?(dirTop[1]+' 次'):'暂无')+
-      stamp('最爱题材',tags.length?tags[0][0]:'—',tags.length?(tags[0][1]+' 次'):'暂无')+
-    '</div>';
-}
 /* 02 评分与偏好：1–10 分频数常驻 + 8 维度 Tab 切换，一次只显示一个维度（无深浅底纹） */
-function stTaste(ds){
-  const list=ds.list;
-  const score=[];
-  for(let i=1;i<=10;i++){
-    score.push([i+' 分',list.filter(it=>stNum(it.recommend)>0&&Math.round(stNum(it.recommend))===i).length,
-      null,String(i)]);
-  }
-  const tagAll=stCountBy(list,'tags',false),regionAll=stCountBy(list,'region',false);
-  const decMap=new Map();
-  list.forEach(it=>{const k=stDecade(it);decMap.set(k,(decMap.get(k)||0)+1);});
-  const decAll=Array.from(decMap.entries()).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
-  const diff=new Map();
-  list.forEach(it=>{const d=stDiff(it);if(d!==null){const k=stDiffKey(d);diff.set(k,(diff.get(k)||0)+1);}});
-  const diffPairs=[];
-  for(let i=-5;i<=5;i++){
-    const k=stDiffKey(i);diffPairs.push([k,diff.get(k)||0,null,k]);
-  }
-  const SK=[['script','剧本'],['acting','表演'],['visual','影像'],['music','音乐']];
-  const sub=SK.map(p=>{
-    const vals=list.map(it=>stNum((it.scores||{})[p[0]])).filter(v=>v>0);
-    return [p[1],vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*10)/10:0,
-      vals.length?vals[0].toFixed(1):'—'];
-  });
-  const stMap=new Map(statusRows(list).map(p=>[p[0],p[1]]));
-  const statusPairs=['watched','watching','wish','dropped'].map(k=>
-    [STATUS_ZH[k],stMap.get(STATUS_ZH[k])||0]);
-  const rewatch=list.filter(it=>stNum(it.rewatch)>0).sort((a,b)=>stNum(b.rewatch)-stNum(a.rewatch)).slice(0,10);
-  const bins=[['≤90 分',0],['91–120 分',0],['121–150 分',0],['>150 分',0]];
-  list.forEach(it=>{
-    const m=stMinutes(it);if(!m)return;
-    bins[m<=90?0:m<=120?1:m<=150?2:3][1]++;
-  });
-  const DIMS=[['tags','题材'],['region','地区'],['decade','年代'],['sub','分项评分'],
-    ['diff','评分−豆瓣分'],['status','状态占比'],['duration','片长区间'],['rewatch','重看榜']];
-  const dim=DIMS.some(p=>p[0]===(stOpts().tasteDim||''))?stOpts().tasteDim:'tags';
-  const dimName=(DIMS.find(p=>p[0]===dim)||['',''])[1];
-  const sum=pairs=>pairs.reduce((n,p)=>n+(Number(p[1])||0),0);
-  const meta={
-    tags:'取前 '+Math.min(8,tagAll.length)+' 项 / 共 '+sum(tagAll)+' 次',
-    region:'取前 '+Math.min(8,regionAll.length)+' 项 / 共 '+sum(regionAll)+' 次',
-    decade:'取前 '+Math.min(8,decAll.length)+' 项 / 共 '+sum(decAll)+' 次',
-    sub:'四项 0–10 分',
-    diff:'共 '+sum(diffPairs)+' 次可对照',
-    status:'共 '+list.length+' 部',
-    duration:'按「N分钟」解析',
-    rewatch:'rewatch > 0'
-  };
-  /* 下钻票据挂在触发单元自己的宿主里，与 stLat / stRankRow 同构 */
-  const host=(inner,id)=>'<div class="taste-i'+(stOpts().drillAnchor===id?' on':'')+'" id="'+id+'">'+
-    inner+stDrill(ds,id)+'</div>';
-  const freq=p=>{
-    const id=stUid(),tip=p[0]+'：'+p[1]+' 部，点开看片单';
-    return host('<button type="button" class="taste-freq-c st-hot" data-action="statsDrill"'+
-      ' data-dim="score" data-val="'+esc(p[0])+'" data-st-id="'+id+'"'+
-      ' role="button" tabindex="0" title="'+esc(tip)+'" aria-label="'+esc(tip)+'">'+
-      '<span class="taste-freq-k">'+esc(p[3])+'</span><b class="taste-freq-v">'+
-      esc(fmtNum(p[1]))+'</b></button>',id);
-  };
-  const cell=(label,v,opt)=>{
-    opt=opt||{};
-    const tip=label+'：'+v+(opt.dim?' 次，点开看片单':'');
-    const inner='<span class="taste-k">'+esc(label)+'</span><b class="taste-v">'+
-      esc(opt.shown!=null?opt.shown:fmtNum(v))+'</b>';
-    if(!opt.dim)return '<div class="taste-cell'+(opt.top?' top':'')+'">'+inner+'</div>';
-    const id=stUid();
-    return host('<button type="button" class="taste-cell st-hot'+(opt.top?' top':'')+'"'+
-      ' data-action="statsDrill" data-dim="'+esc(opt.dim)+'" data-val="'+esc(opt.val||label)+'"'+
-      ' data-st-id="'+id+'" role="button" tabindex="0" title="'+esc(tip)+
-      '" aria-label="'+esc(tip)+'">'+inner+'</button>',id);
-  };
-  const grid=cells=>'<div class="taste-grid">'+cells.join('')+'</div>';
-  const panes={
-    tags:()=>grid(tagAll.slice(0,8).map((p,i)=>cell(p[0],p[1],{dim:'tags',top:i===0}))),
-    region:()=>grid(regionAll.slice(0,8).map((p,i)=>cell(p[0],p[1],{dim:'region',top:i===0}))),
-    decade:()=>grid(decAll.slice(0,8).map((p,i)=>cell(p[0],p[1],{dim:'decade',top:i===0}))),
-    sub:()=>grid(sub.map(p=>cell(p[0],p[1],{shown:p[1]?p[1].toFixed(1):'—'}))),
-    diff:()=>'<p class="taste-sub">正数＝我比大众打得高</p><div class="taste-diff">'+
-      diffPairs.map(p=>'<div class="taste-cell'+(p[1]?'':' zero')+'">'+
-        '<span class="taste-k">'+esc(p[0])+'</span><b class="taste-v">'+
-        esc((p[1]>0?'+':'')+fmtNum(p[1]))+'</b></div>').join('')+'</div>',
-    status:()=>grid(statusPairs.map(p=>cell(p[0],p[1]))),
-    duration:()=>grid(bins.map(p=>cell(p[0],p[1]))),
-    rewatch:()=>rewatch.length?'<div class="rank-list">'+rewatch.map((it,i)=>
-      '<div class="rank"><span class="rank-n">'+String(i+1).padStart(2,'0')+'</span>'+
-      '<span class="rank-t" title="'+esc(it.name)+'">'+esc(it.name||'未命名')+'</span>'+
-      '<span class="rank-v">'+stNum(it.rewatch)+' 次</span><span class="rank-v">'+
-      esc(it.recommend?fmtNum(it.recommend):'—')+'</span></div>').join('')+'</div>':
-      '<p class="none">还没有重看记录。</p>'
-  };
-  const MUTE={sub:1,rewatch:1}; /* 真正无数据的维度：降饱和不降亮度、不设 disabled */
-  const tabs=DIMS.map(p=>'<button type="button" class="st-tab taste-tab'+(dim===p[0]?' on':'')+
-    (MUTE[p[0]]?' st-mute':'')+'" data-action="statsTasteDim" data-dim="'+p[0]+'"'+
-    (MUTE[p[0]]?' title="暂无数据" aria-label="'+esc(p[1])+'，暂无数据"':'')+'>'+p[1]+'</button>').join('');
-  return '<div class="taste-panel">'+
-    '<div class="taste-panel-h"><h4>我的评分频数</h4><small>共 '+ratedTotal(list)+' 次评分</small></div>'+
-    '<div class="taste-freq">'+score.map(freq).join('')+'</div>'+
-    '<div class="taste-tabs">'+tabs+'</div>'+
-    '<div class="taste-pane"><div class="taste-panel-h"><h4>'+esc(dimName)+
-      '</h4><small>'+esc(meta[dim]||'')+'</small></div>'+
-      (panes[dim]?panes[dim]():'')+'</div></div>'+
-    '<p class="st-note">点 Tab 切换维度；点格子看对应片单。</p>';
-}
-function ratedTotal(list){return list.filter(it=>stNum(it.recommend)>0).length;}
-function statusRows(list){
-  const m=new Map();
-  list.forEach(it=>{const k=STATUS_ZH[statusOf(it)]||'看过';m.set(k,(m.get(k)||0)+1);});
-  return Array.from(m.entries()).sort((a,b)=>b[1]-a[1]);
-}
 /* 04 名录：编号目录（无条）+ 维度 Tab + 次数/均分双口径 */
-function stLedger(ds){
-  const o=stOpts(),dim=o.rankDim,sort=(dim==='film')?'score':o.rankSort;
-  let tabs='';
-  Object.keys(ST_DIM_ZH).forEach(k=>{
-    tabs+='<button class="st-tab'+(dim===k?' on':'')+'" data-action="statsRankDim" data-dim="'+k+'">'+
-      ST_DIM_ZH[k]+'</button>';
-  });
-  const sortBtns='<div class="st-seg">'+
-    '<button class="st-tab'+(sort==='count'?' on':'')+'" data-action="statsRankSort" data-sort="count"'+
-      (dim==='film'?' disabled':'')+'>按次数</button>'+
-    '<button class="st-tab'+(sort==='score'?' on':'')+'" data-action="statsRankSort" data-sort="score">按平均分</button>'+
-    '</div>';
-  let body='';
-  if(ds.list.length<10){
-    body='<p class="none">样本还差 '+(10-ds.list.length)+' 条解锁 Top10（当前 '+ds.list.length+
-      ' 条，至少需要 10 条）。</p>';
-  }else{
-    let rows=[];
-    if(dim==='film'){
-      rows=ds.list.filter(it=>stNum(it.recommend)>0).slice()
-        .sort((a,b)=>stNum(b.recommend)-stNum(a.recommend)).slice(0,10)
-        .map(it=>[it.name||'未命名',1,stNum(it.recommend),'name']);
-    }else if(sort==='score'){
-      rows=stScoreRank(ds.list,dim).map(p=>[p[0],p[2],p[1],dim]);
-    }else{
-      const scores=new Map(stScoreRank(ds.list,dim).map(p=>[p[0],p[1]]));
-      rows=stCountBy(ds.list,dim,(dim==='director'||dim==='cast')).slice(0,10)
-        .map(p=>[p[0],p[1],scores.get(p[0])||0,dim]);
-    }
-    if(!rows.length){
-      body='<p class="none">这个维度还没有可排名的记录。</p>';
-    }else{
-      body='<div class="rank-list">'+rows.map((p,i)=>stRankRow(ds,p[3],p[0],i,
-        p[1]+' 次',p[2]?Number(p[2]).toFixed(1):'—')).join('')+'</div>';
-    }
-  }
-  return '<div class="st-toolbar">'+tabs+sortBtns+'</div>'+body+
-    '<p class="st-note">点任意一行，票据就地展开在该行下方；切「按平均分」可看最高分'+
-      ST_DIM_ZH[dim]+'。</p>';
-}
 /* 影片维度的下钻用 name 字段（stMatch 内建按名精确匹配），不改 stMatch */
-function stRankRow(ds,dim,val,i,nText,scoreText){
-  const id=stUid();
-  return '<div class="rank-i'+(stOpts().drillAnchor===id?' on':'')+'" id="'+id+'">'+
-    '<div class="rank st-hot" data-action="statsDrill" data-dim="'+esc(dim)+'" data-val="'+esc(val)+'"'+
-      ' role="button" tabindex="0" title="'+esc(val)+'，'+esc(nText)+'，均分 '+esc(scoreText)+
-      '，点开看对应片单" data-st-id="'+id+'">'+
-      '<span class="rank-n">'+String(i+1).padStart(2,'0')+'</span>'+
-      '<span class="rank-t" title="'+esc(val)+'">'+esc(val)+'</span>'+
-      '<span class="rank-v">'+esc(nText)+'</span><span class="rank-v">'+esc(scoreText)+'</span>'+
-    '</div>'+stDrill(ds,id)+'</div>';
-}
 /* 03 时间轨迹：12 月密度阵 + 按当前口径过滤的全年日历 + 进度格 */
-function stTimeline(ds){
-  const o=stOpts(),now=new Date(),keys=[];
-  if(o.range==='year'&&o.year){
-    for(let m=1;m<=12;m++)keys.push(o.year+'-'+String(m).padStart(2,'0'));
-  }else{
-    for(let i=11;i>=0;i--){
-      const d=new Date(now.getFullYear(),now.getMonth()-i,1);
-      keys.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'));
-    }
-  }
-  const months=keys.map(k=>[k,ds.list.filter(it=>String(it.watchDate||'').slice(0,7)===k).length,
-    null,String(Number(k.slice(5)))+'月']);
-  const calYear=(o.range==='year'&&o.year)?o.year:now.getFullYear();
-  const allowed=new Set(ds.list.map(it=>it.id));
-  const raw=calendarData(calYear);
-  const dayCount={};
-  raw.forEach((items,key)=>{
-    const n=items.filter(it=>allowed.has(it.id)).length;
-    if(n)dayCount[key]=n;
-  });
-  const first=new Date(calYear,0,1),off=(first.getDay()+6)%7;
-  const leap=(calYear%4===0&&calYear%100!==0)||calYear%400===0;
-  const total=leap?366:365;
-  let cells='';
-  for(let i=0;i<off;i++)cells+='<span class="cal-cell blank"></span>';
-  for(let i=0;i<total;i++){
-    const d=new Date(calYear,0,1+i);
-    const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+
-      String(d.getDate()).padStart(2,'0');
-    const n=dayCount[key]||0;
-    cells+='<span class="cal-cell'+(n?' lv'+Math.min(4,n):'')+'" title="'+key+' · '+n+' 部">'+
-      d.getDate()+'</span>';
-  }
-  const title=(o.range==='year'&&o.year)?o.year+' 年逐月观看':'近 12 个月观看';
-  return '<div class="st-grid">'+
-    stCard(title,stLat(ds,months,{dim:'month',unit:'部',title:'月份',cls:'year',mode:'month'}),
-      {meta:'共 '+months.reduce((n,p)=>n+p[1],0)+' 部'})+
-    stCard(calYear+' 年日历点阵',
-      '<div class="cal-week">'+['一','二','三','四','五','六','日'].map(w=>'<span>'+w+'</span>').join('')+'</div>'+
-      '<div class="cal-grid">'+cells+'</div>',
-      {meta:'按本次口径过滤',legend:false})+
-    stCard('观看时段',
-      '<p class="none">需补字段：当前数据没有观看时段字段，补录后再做时段分布。</p>',
-      {legend:false})+
-    stCard('语言列','<p class="none">需补字段：当前数据没有语言字段，补录后再做语言分布。</p>',
-      {legend:false})+
-    '</div>';
-}
-function stTable(ds){
-  const o=stOpts();let rows=ds.rows.slice();
-  if(Array.isArray(o.onlyIds)&&o.onlyIds.length){
-    const keep=new Set(o.onlyIds);rows=rows.filter(r=>keep.has(r.it.id));
-  }
-  if(o.table==='rating')rows.sort((a,b)=>stNum(b.it.recommend)-stNum(a.it.recommend));
-  else rows.sort((a,b)=>String(b.it.watchDate||'').localeCompare(String(a.it.watchDate||'')));
-  const tabs='<span class="st-viewlbl">查看：</span><div class="st-seg">'+
-    '<button class="st-tab'+(o.table==='year'?' on':'')+'" data-action="statsTable" data-t="year">年度片单</button>'+
-    '<button class="st-tab'+(o.table==='rating'?' on':'')+'" data-action="statsTable" data-t="rating">评分明细</button>'+
-    '</div>';
-  const cols='<colgroup><col style="width:auto"><col style="width:52px">'+
-    '<col style="width:72px"><col style="width:64px"><col style="width:104px">'+
-    '<col style="width:60px"></colgroup>';
-  const head='<tr><th>片名</th><th>卷</th><th>我的评分</th><th>豆瓣分</th><th>观看日期</th><th>状态</th></tr>';
-  const body=rows.slice(0,60).map(r=>{
-    const it=r.it,cat=CAT_ZH[LIST_TO_CAT[r.k]]||'';
-    return '<tr><td><button class="st-link" data-action="statsOpenItem" data-id="'+esc(it.id)+
-      '" data-cat="'+esc(LIST_TO_CAT[r.k]||'movie')+'">'+esc(it.name||'未命名')+'</button></td>'+
-      '<td>'+esc(cat)+'</td>'+
-      '<td>'+esc(it.recommend?fmtNum(it.recommend):'—')+'</td>'+
-      '<td>'+esc(it.douban?fmtNum(it.douban):'—')+'</td>'+
-      '<td>'+esc(it.watchDate||'—')+'</td>'+
-      '<td>'+esc(STATUS_ZH[statusOf(it)]||'')+'</td></tr>';
-  }).join('');
-  const subset=Array.isArray(o.onlyIds)&&o.onlyIds.length?
-    '<div class="st-subset">已只看子集 '+rows.length+' 部（全集 '+ds.list.length+' 部）'+
-      '<button class="btn tiny" data-action="statsSubsetClear">清除子集</button></div>':'';
-  return subset+tabs+'<div class="st-table-wrap" id="statsTable"><table class="st-table">'+cols+
-    '<thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'+
-    '<p class="st-note">'+(rows.length>60?'仅显示前 60 条，共 ':'共 ')+rows.length+' 条。</p>';
-}
 /* 05 明细与出口：表格 + 三工具入口（票据本身就地挂在触发单元下） */
-function stEnd(ds){
-  return stTable(ds)+
-    '<h4 class="st-card" style="margin-top:14px">回顾与工具</h4>'+
-    '<div class="st-actions">'+
-      '<button class="btn tiny" data-action="review">年度报告</button>'+
-      '<button class="btn tiny" data-action="calendar">观看日历</button>'+
-      '<button class="btn tiny" data-action="randomPick">随机选片</button>'+
-    '</div><p class="st-note">与工具箱里的是同一功能，收在这里方便从统计直接进。</p>';
-}
-function stFoot(ds){
-  return '<div class="st-foot">口径说明：本次共 '+ds.list.length+' 条（'+esc(ds.catLabel)+' · '+
-    esc(ds.rangeLabel)+'）。时间范围按「观看日期」过滤，未填观看日期的条目只在「全部时间」下计入；'+
-    '平均分与排行只算打了分的条目；时长按片长字段中的「N分钟」累加，纯数字集数单独计；'+
-    '豆瓣分缺失的不进入差值分布；状态含想看 / 在看 / 看过 / 弃剧，均未从统计中排除；'+
-    '密度格为组内相对分档，精确值见格内数字。</div>';
-}
 /* CSV：首行是可读口径串，随后是表头与当前 ds.rows；复用既有 download() */
 function statsCsvText(ds){
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
@@ -8666,15 +8882,7 @@ function statsExportCsv(){
 renderStats=function(){
   const box=document.getElementById('stats');
   if(!box||!state.db)return;
-  _stUid=0;
   const ds=stDataset();
-  box.innerHTML=
-    stSec('01','观看画像','先看结论',stHero(ds))+
-    stSec('02','评分与偏好','构成',stTaste(ds))+
-    stSec('03','时间轨迹','月度与全年',stTimeline(ds))+
-    stSec('04','名录','可切维度与排序',stLedger(ds))+
-    stSec('05','明细与出口','子集票据、全集表格与工具',stEnd(ds))+
-    stFoot(ds);
   const hd=document.getElementById('statsHdTools');
   if(hd)hd.innerHTML=stCtrlTools(ds);
   if(Array.isArray(stOpts().onlyIds)&&!stOpts().onlyIds.length)stOpts().onlyIds=null;
@@ -8691,8 +8899,17 @@ renderStats=function(){
    ===================================================================== */
 let _dashTab='genre';        // 当前偏好维度
 let _dashTrend='month';      // 观看节奏视图 month|year
+let _dashFold={preference:false,timeline:false}; // 渐进披露：02/03 段折叠态（默认展开，用户按需收起）
 let _dashHeatStrings=[];     // 本期热力矩阵（票据用）
 let _dashMaxHeat=1;
+
+/* 段落折叠按钮（P1 渐进披露）：默认展开，点按需收起，不改变 4 段结构 */
+function dashFoldBtn(key){
+  const folded=!!_dashFold[key];
+  return '<button type="button" class="sec-fold'+(folded?' folded':'')+'" data-action="dashFold" data-key="'+key+'"'+
+    ' aria-expanded="'+(!folded)+'" aria-label="'+(folded?'展开':'收起')+'本段详情" title="'+(folded?'展开':'收起')+'本段详情">'+
+    icon(folded?'plus':'chev')+'</button>';
+}
 const _dashTabNames={genre:'题材',region:'地区',year:'年代',subscore:'分项评分',douban:'评分−豆瓣分',status:'状态',runtime:'片长',rewatch:'重看'};
 
 /* ---------- 数据适配：产品真数据 -> 看板数据 ---------- */
@@ -8745,7 +8962,20 @@ function dashData(ds){
   const wish=list.filter(it=>statusOf(it)==='wish').length;
   const avgMovie=Math.round(totalMinutes/movieCount);
   const top1=topRated[0]||null;
+  /* 参考稿改造新增派生统计：评分区间分布（解释均分与高分榜并存）、活跃日期明细。
+     只派生、不改上面任何既有计算与字段。 */
+  const scoreDist=[
+    {label:'≤5.9',v:rated.filter(it=>num(it.recommend)<=5.9).length,cls:'low'},
+    {label:'6.0-6.9',v:rated.filter(it=>num(it.recommend)>5.9&&num(it.recommend)<=6.9).length,cls:'low'},
+    {label:'7.0-7.9',v:rated.filter(it=>num(it.recommend)>6.9&&num(it.recommend)<=7.9).length,cls:'mid'},
+    {label:'8.0-8.4',v:rated.filter(it=>num(it.recommend)>7.9&&num(it.recommend)<8.5).length,cls:'mid'},
+    {label:'≥8.5',v:rated.filter(it=>num(it.recommend)>=8.5).length,cls:'high'}
+  ];
+  const byDate=new Map();
+  list.forEach(it=>{const d=String(it.watchDate||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(d))byDate.set(d,(byDate.get(d)||0)+1);});
+  const activeDays=[...byDate.entries()].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,3).map(([date,count])=>({date,count}));
   return {N,types, rated:rated.length, avg, score8, ratings, totalMinutes, totalHours, avgMovie,
+    scoreDist, activeDays,
     peak, yearly, dateMin, dateMax, genres, regions, regionFilled, topRated, last12,
     heat:heat.strings, maxHeat:heat.max, heatDays:heat.days, heatWeeks:heat.weeks,
     wdTop:wdNames[wdTop], wdCount:wdCount[wdTop], streak:best, wish, top1,
@@ -8783,9 +9013,10 @@ function dashSkeleton(D){
       (D.genres.length?'，最偏爱<b>'+esc(D.genres[0].name)+'</b>':'')+
       (D.peak.n?'；'+D.peak.year+' 年观看 <b>'+D.peak.n+'</b> 部，为历年峰值。':'。')
     : '当前口径还没有记录，改看全卷或放宽时间范围再看看。';
-  const stampHtml=D._stampsHtml;
+  const g3=D.genres.slice(0,3).map(g=>'<span class="badge"><span class="star">★</span> '+esc(g.name)+' <strong>'+g.value+' 部</strong></span>').join('');
+  const high=D.top1?'<span class="badge"><span class="star">★</span> '+esc(D.top1.t)+' <strong>'+D.top1.score.toFixed(1)+' 分</strong></span>':'<span class="badge">暂无评分记录</span>';
   return ''+
-  /* 01 */
+  /* 01 观看画像 */
   '<section><div class="sec-lead"><span class="num">01</span><h2>观看画像</h2>'+
     '<span class="concl">'+concl+'</span></div>'+
     '<div class="kpi-grid">'+
@@ -8802,42 +9033,52 @@ function dashSkeleton(D){
         '<div class="kpi-label">年度峰值</div>'+
         '<div class="kpi-value"><span data-count="'+(D.peak.n||0)+'" data-year="'+(D.peak.year||'')+'" aria-hidden="true">'+(D.peak.n||'—')+'</span><em>部</em></div>'+
         '<div class="kpi-foot">'+(D.peak.n?(D.peak.year+' 年 · 有观看日期的记录'):'当前口径无观看日期记录')+'</div></div>'+
+    '</div>'+
+    '<div class="highlights-row">'+
+      '<div class="highlight-group"><span class="highlight-label">高频题材 Top3</span>'+g3+'</div>'+
+      '<span class="divider-v"></span>'+
+      '<div class="highlight-group"><span class="highlight-label">单片最高分</span>'+high+'</div>'+
+      '<span class="highlight-explainer">题材按次数计，最高分按单部评分计，不再混放</span>'+
     '</div></section>'+
-  /* 印章 + 卷册构成 */
-  '<section class="grid" style="margin-top:14px">'+
-    '<div class="card col-12 stamp-card"><div class="card-head"><h2>三枚最爱印章</h2><span class="tag">来自真实数据的高频项</span></div>'+
-      '<div class="stamps">'+stampHtml+'</div>'+
-      '<div class="note" style="margin-top:13px">章面取题材前列与高分榜首；次数与分数均取自当前口径的真实数据。</div></div>'+
-  '</section>'+
-  /* 02 */
+  /* 02 评分与偏好（渐进披露：可收起，默认展开） */
   '<section><div class="sec-lead"><span class="num">02</span><h2>评分与偏好</h2>'+
-    '<span class="concl">评分区间 1 — 10 · 有评分记录 '+D.rated+' 条</span></div>'+
-    '<div class="card"><div class="card-head"><h2>偏好维度</h2>'+
-      '<span class="tag" id="dashTabTag">8 个维度 · 当前显示「题材」</span></div>'+
-      '<div class="tabs" id="dashTabs" role="tablist" aria-label="偏好维度">'+
-        dashTabsHtml()+'</div>'+
-      '<div class="tab-body" id="dashTabBody"></div></div>'+
-  '</section>'+
-  /* 03 */
+    '<span class="concl">评分区间 1 — 10 · 有评分记录 '+D.rated+' 条</span>'+dashFoldBtn('preference')+'</div>'+
+    '<div class="sec-body'+( _dashFold.preference?' folded':'')+'"><div class="pref-layout">'+
+      '<div class="card"><div class="card-head"><h2>偏好维度</h2>'+
+        '<span class="tag" id="dashTabTag">8 个维度 · 当前显示「题材」</span></div>'+
+        '<div class="tabs" id="dashTabs" role="tablist" aria-label="偏好维度">'+dashTabsHtml()+'</div>'+
+        '<div class="tab-body" id="dashTabBody"></div></div>'+
+      '<div class="score-dist-card">'+
+        '<div class="score-dist-title"><span>评分分布</span><span class="dist-avg">均分 '+(D.avg?D.avg.toFixed(1):'—')+'</span></div>'+
+        '<p class="score-dist-sub">高分榜是 Top 6，均分被大量中低分拉低，两者并不矛盾。</p>'+
+        '<div class="histogram" id="scoreHist" role="img" aria-label="评分分布柱状图，横轴为我的评分区间（分），纵轴为条目数（部）"></div>'+
+        '<div class="dist-foot">≥8.5 分共 <strong>'+D.scoreDist[4].v+' 部</strong>；≤6.9 分共 <strong>'+(D.scoreDist[0].v+D.scoreDist[1].v)+' 部</strong>，因此均分落在 '+(D.avg?D.avg.toFixed(1):'—')+'。</div>'+
+      '</div>'+
+    '</div></div></section>'+
+  /* 03 时间轨迹（渐进披露：可收起，默认展开） */
   '<section><div class="sec-lead"><span class="num">03</span><h2>时间轨迹</h2>'+
-    '<span class="concl">记录跨度 '+esc(D.dateMin?D.dateMin.replace(/-/g,'.'):'—')+' — '+esc(D.dateMax?D.dateMax.replace(/-/g,'.'):'—')+'</span></div>'+
-    '<div class="grid">'+
-      '<div class="card col-6 trend-card"><div class="card-head"><h2>观看节奏</h2><div class="right">'+
-        '<button type="button" class="chip on" data-action="dashTrend" data-view="month" id="dashViewMonth">近12月</button>'+
-        '<button type="button" class="chip" data-action="dashTrend" data-view="year" id="dashViewYear">年度</button>'+
+    '<span class="concl">记录跨度 '+esc(D.dateMin?D.dateMin.replace(/-/g,'.'):'—')+' — '+esc(D.dateMax?D.dateMax.replace(/-/g,'.'):'—')+'</span>'+dashFoldBtn('timeline')+'</div>'+
+    '<div class="sec-body'+(_dashFold.timeline?' folded':'')+'"><div class="timeline-grid">'+
+      '<div class="card trend-card"><div class="card-head"><h2>观看节奏</h2><div class="right">'+
+        '<div class="seg-control"><button type="button" class="seg-btn on" data-action="dashTrend" data-view="month" id="dashViewMonth">近12月</button>'+
+        '<button type="button" class="seg-btn" data-action="dashTrend" data-view="year" id="dashViewYear">年度</button></div>'+
         '<span class="tag">'+(D.peak.n?'年度峰值 '+D.peak.n+' 部（'+D.peak.year+' 年）':'暂无年度数据')+'</span></div></div>'+
-        '<svg class="chart" id="dashTrend" viewBox="0 0 500 140" role="img" aria-label="观看节奏折线面积图"></svg>'+
-        '<div class="note" id="dashTrendNote"></div></div>'+
-      '<div class="card col-6 heat-card"><div class="card-head"><h2>记录热力图</h2><div class="right">'+
-        '<span class="chip gold" id="dashHeatChip">'+D.heatDays+' 天有记录 · 覆盖 '+D.heatWeeks+' 周</span>'+
-        '<div class="heat-legend"><span>少</span><i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i><span>多</span></div></div></div>'+
-        '<div class="heatmap-scroll"><div class="heatmap" id="dashHeatmap" aria-label="52周乘7天记录热力图"></div></div></div>'+
-    '</div></section>'+
-  /* 04 */
+        '<div class="rhythm-chart" id="dashTrend" role="img" aria-label="观看节奏柱状图，横轴为月份或年份，纵轴为观看部数（部）"></div>'+
+        '<div class="month-labels" id="dashTrendLabels"></div>'+
+        '<div class="rhythm-foot" id="dashTrendNote"></div></div>'+
+      '<div class="card heat-card"><div class="card-head"><h2>记录热力图</h2><div class="right">'+
+        '<span class="chip gold" id="dashHeatChip">'+D.heatDays+' 天有记录 · 覆盖近 3 周</span>'+
+        '<div class="heat-legend" aria-label="色深表示当天记录条数：浅色少、深色多"><span>少</span><i class="h0"></i><i class="h1"></i><i class="h2"></i><span>多</span></div></div></div>'+
+        '<div class="heatmap-scroll"><div class="heatmap-wrap">'+
+          '<div class="mini-heatmap" id="dashHeatmap" aria-label="近3周热力图"></div>'+
+          '<div class="active-days-list" id="dashActiveDays"></div>'+
+        '</div></div></div>'+
+    '</div></div></section>'+
+  /* 04 名录 */
   '<section><div class="sec-lead"><span class="num">04</span><h2>名录</h2>'+
     '<span class="concl">高分榜 · 点击条目打开放映卡</span></div>'+
     '<div class="card"><div class="card-head"><h2>个人高分榜</h2><span class="tag">评分 Top 6 · 点击打开放映卡</span></div>'+
-      '<div id="dashTop"></div></div>'+
+      '<div class="top-list-grid" id="dashTop"></div></div>'+
   '</section>';
 }
 function dashTabsHtml(){
@@ -8907,95 +9148,74 @@ function renderDashTab(D){
   if(tag)tag.textContent='8 个维度 · 当前显示「'+(_dashTabNames[_dashTab]||_dashTab)+'」';
 }
 
-/* ---------- 折线图（近12月 / 年度） ---------- */
+/* ---------- 观看节奏柱状图（近12月 / 年度） ---------- */
 function renderDashTrend(D){
   const host=document.getElementById('dashTrend');if(!host)return;
-  /* 坐标按宿主实际像素宽生成：1 用户单位 = 1 CSS 像素，
-     宽窗口下文字/点径不再随 viewBox 一起放大，位置也始终贴住当前卡宽。 */
-  const W=Math.max(360,Math.round(host.clientWidth||host.getBoundingClientRect().width||446)),H=140;
-  const PAD={l:30,r:16,t:24,b:22};
-  host.setAttribute('viewBox','0 0 '+W+' '+H);
-  const plotW=W-PAD.l-PAD.r,plotH=H-PAD.t-PAD.b;
   const isMonth=_dashTrend==='month';
-  const series=isMonth?D.last12.map((p,i)=>({label:p[0],v:p[1],x:i})):D.yearly.map(d=>({label:String(d.y),v:d.v,x:d.y}));
-  const years=[];for(let y=2011;y<=(D.dateMax?Number(D.dateMax.slice(0,4)):new Date().getFullYear());y++)years.push(y);
-  const xMin=isMonth?0:(years[0]||2011),xMax=isMonth?11:(years[years.length-1]||new Date().getFullYear());
-  const xSpan=(xMax-xMin)||1;
+  const series=isMonth
+    ? D.last12.map(p=>({label:p[0],short:p[0].slice(5)+'月',v:p[1]}))
+    : (function(){const end=D.dateMax?Number(D.dateMax.slice(0,4)):new Date().getFullYear(),out=[];
+        for(let y=2011;y<=end;y++){const r=D.yearly.find(d=>d.y===y);out.push({label:String(y),short:String(y).slice(2),v:r?r.v:0});}
+        return out;})();
   const maxV=Math.max(1,...series.map(d=>d.v));
-  const step=isMonth?2:5,yMax=Math.ceil(maxV/step)*step;
-  const xAt=x=>PAD.l+((x-xMin)/xSpan)*plotW;
-  const yAt=v=>PAD.t+(1-v/yMax)*plotH;
-  let out='<defs>'+
-    '<linearGradient id="dashAreaGrad" class="area-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" class="stop-a" stop-opacity="1"/><stop offset="100%" class="stop-a" stop-opacity="0"/></linearGradient>'+
-    '<linearGradient id="dashLineGrad" class="line-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" class="stop-0"/><stop offset="60%" class="stop-1"/><stop offset="100%" class="stop-2"/></linearGradient></defs>';
-  for(let v=0;v<=yMax;v+=step){const gy=yAt(v);
-    out+='<line class="grid-line" x1="'+PAD.l+'" y1="'+gy.toFixed(1)+'" x2="'+(W-PAD.r)+'" y2="'+gy.toFixed(1)+'" stroke-width="1"/>';
-    out+='<text x="'+(PAD.l-6)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" class="axis-label">'+v+'</text>';}
-  if(!isMonth){
-    const base=yAt(0);
-    out+='<line class="dash-line" x1="'+PAD.l+'" y1="'+base+'" x2="'+(W-PAD.r)+'" y2="'+base+'" stroke-width="1" stroke-dasharray="4 5"/>';
-    const rec=new Set(D.yearly.map(d=>d.y));
-    years.forEach(yr=>{if(!rec.has(yr))out+='<circle class="axis-circle" cx="'+xAt(yr).toFixed(1)+'" cy="'+base+'" r="2.2" stroke-width="1"/>';});
-  }
-  const pts=series.map(d=>[xAt(d.x),yAt(d.v)]);
-  const lineD=pts.map((p,i)=>(i?'L ':'M ')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  const baseY=yAt(0);
-  const areaD=lineD+' L '+pts[pts.length-1][0].toFixed(1)+' '+baseY+' L '+pts[0][0].toFixed(1)+' '+baseY+' Z';
-  out+='<path d="'+areaD+'" fill="url(#dashAreaGrad)"/>';
-  out+='<path d="'+lineD+'" fill="none" stroke="url(#dashLineGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
-  series.forEach((d,i)=>{
-    const p=pts[i],last=i===series.length-1;
-    if(d.v>0){
-      out+='<circle class="pt pt-halo" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+(last?9:7)+'" opacity=".14"/>';
-      out+='<circle class="pt pt-core" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+(last?4.5:3.4)+'" stroke-width="'+(last?2.5:2)+'"'+
-        ' data-action="dashTicket" data-tk="trend-'+esc(d.label)+'" tabindex="0" role="button"><title>'+esc(d.label)+' · '+d.v+' 部</title></circle>';
-      if(last){const lx=Math.min(W-PAD.r-7,Math.max(PAD.l+7,p[0]));
-        const ly=p[1]<PAD.t+14?p[1]+16:p[1]-10;
-        out+='<text x="'+lx.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle" class="axis-label pt-value">'+d.v+'</text>';}
-    }else out+='<circle class="pt-empty" cx="'+p[0].toFixed(1)+'" cy="'+baseY+'" r="2.4"/>';
-  });
-  const labelIdx=isMonth?[0,2,4,6,8,10,11]:years.map((_,i)=>i).filter(i=>i%3===0);
-  labelIdx.forEach(i=>{const d=series[i];if(!d)return;
-    const label=isMonth?d.label.slice(5)+'月':d.label;
-    const lx=Math.max(PAD.l+8,Math.min(W-PAD.r-12,xAt(d.x)));
-    out+='<text x="'+lx.toFixed(1)+'" y="'+(H-5)+'" text-anchor="middle" class="axis-label">'+label+'</text>';});
-  host.innerHTML=out;
+  host.innerHTML=series.map(d=>{
+    const pct=Math.round(d.v/maxV*100),tk='trend-'+esc(d.label);
+    if(d.v>0)return '<div class="month-col"><div class="month-bar-wrap">'+
+      '<div class="month-bar rhythm-bar has-val" data-val="'+d.v+'部" style="height:'+pct+'%"'+
+      ' data-action="dashTicket" data-tk="'+tk+'" tabindex="0" role="button" title="'+esc(d.label)+' · '+d.v+' 部"></div>'+
+      '</div></div>';
+    return '<div class="month-col"><div class="month-bar-wrap">'+
+      '<div class="month-zero-dot" data-action="dashTicket" data-tk="'+tk+'" tabindex="0" role="button" title="'+esc(d.label)+' · 无记录"></div>'+
+      '</div></div>';
+  }).join('');
+  const labels=document.getElementById('dashTrendLabels');
+  if(labels)labels.innerHTML=series.map(d=>'<span class="month-label">'+d.short+'</span>').join('');
   const note=document.getElementById('dashTrendNote');
-  if(note)note.textContent=isMonth
-    ?('近 12 个月（'+D.last12[0][0]+' — '+D.last12[D.last12.length-1][0]+'）合计 '+D.last12.reduce((s,p)=>s+p[1],0)+' 部。')
-    :('年度视图仅连接有记录的年份；峰值 '+(D.peak.n||0)+' 部（'+(D.peak.year||'—')+' 年）。');
+  if(note)note.innerHTML=isMonth
+    ?('近 12 个月合计 <strong>'+D.last12.reduce((s,p)=>s+p[1],0)+' 部</strong>（仅 '+D.last12.filter(p=>p[1]>0).map(p=>p[0].slice(5)+'月').join('、')+' 有记录）')
+    :('年度峰值 <strong>'+(D.peak.n||0)+' 部</strong>（'+(D.peak.year||'—')+' 年）· 仅连接有记录的年份');
   const vm=document.getElementById('dashViewMonth'),vy=document.getElementById('dashViewYear');
   if(vm)vm.classList.toggle('on',isMonth);if(vy)vy.classList.toggle('on',!isMonth);
 }
-/* ---------- 热力图 ---------- */
+/* ---------- 3周迷你热力 + 活跃日期明细 ---------- */
 function renderDashHeat(D){
   const host=document.getElementById('dashHeatmap');if(!host)return;
-  /* 格子按当前卡宽铺满：窄屏不小于 7px，宽屏自动放大到合适的方格尺寸 */
-  const scroll=host.parentElement;
-  const avail=Math.max(364,(scroll&&scroll.clientWidth)||446),gap=1;
-  const cell=Math.min(16,Math.max(7,(avail-51*gap)/52));
-  host.style.gridTemplateRows='repeat(7,'+cell.toFixed(2)+'px)';
-  host.style.gridAutoColumns=cell.toFixed(2)+'px';
-  host.style.gap=gap+'px';
   const DAYS=['一','二','三','四','五','六','日'];
-  let html='';
-  D.heat.forEach((row,w)=>{for(let d=0;d<7;d++){
+  const rows=D.heat.slice(-3),offset=D.heat.length-3;
+  host.innerHTML=rows.map((row,w)=>{let out='';for(let d=0;d<7;d++){
     const v=parseInt(row.charAt(d),10)||0;
-    const idx=v===0?0:Math.max(1,Math.round(v/D.maxHeat*4));
-    html+='<div class="hm-cell h'+idx+'" tabindex="0" role="button" data-action="dashTicket" data-tk="heat"'+
-      ' data-week="'+(w+1)+'" data-day="'+DAYS[d]+'" data-val="'+v+'" title="第 '+(w+1)+' 周 · 周'+DAYS[d]+' · '+v+' 条记录"></div>';
-  }});
-  host.innerHTML=html;
-  const chip=document.getElementById('dashHeatChip');if(chip)chip.textContent=D.heatDays+' 天有记录 · 覆盖 '+D.heatWeeks+' 周';
+    const lv=v===0?0:(v>=3?2:1);
+    var tip='第 '+(offset+w+1)+' 周 · 周'+DAYS[d]+' · '+v+' 条记录';
+    out+='<div class="hm-cell heat-cell'+(lv?' lv'+lv:'')+'" tabindex="0" role="button" data-action="dashTicket" data-tk="heat"'+
+      ' aria-label="'+tip+'"'+
+      ' data-week="'+(offset+w+1)+'" data-day="'+DAYS[d]+'" data-val="'+v+'" title="'+tip+'">'+(v||'')+'</div>';
+  }return out;}).join('');
+  const list=document.getElementById('dashActiveDays');
+  if(list)list.innerHTML='<div class="heat-note">每格代表 1 天，格内数字为当天记录条数；颜色越深记录越多。</div>'+(D.activeDays.length?D.activeDays.map(x=>
+    '<div class="active-day-row"><span class="active-day-date">'+x.date+'</span>'+
+    '<span class="active-day-meta">'+(x.count>1?'多条集中记录':'单条记录')+'</span>'+
+    '<span class="active-day-count">'+x.count+' 部</span></div>').join('')
+    :'<div class="active-day-row"><span class="active-day-meta">当前口径暂无观看日期记录</span></div>');
+  const chip=document.getElementById('dashHeatChip');if(chip)chip.textContent=D.heatDays+' 天有记录 · 覆盖近 3 周';
+}
+/* ---------- 评分分布直方图（解释均分与高分榜并存） ---------- */
+function renderScoreHist(D){
+  const host=document.getElementById('scoreHist');if(!host)return;
+  const max=Math.max(1,...D.scoreDist.map(d=>d.v));
+  host.innerHTML=D.scoreDist.map(d=>
+    '<div class="hist-col" title="'+d.label+' 分 · '+d.v+' 部">'+
+      '<div class="hist-num" aria-hidden="true">'+d.v+'</div>'+
+      '<div class="hist-bar '+d.cls+'" style="height:'+Math.max(2,Math.round(d.v/max*100))+'%"></div>'+
+      '<div class="hist-label">'+d.label+' 分</div></div>').join('');
 }
 /* ---------- 高分榜 / 明细表 ---------- */
 function renderDashTop(D){
   const host=document.getElementById('dashTop');if(!host)return;
   host.innerHTML=D.topRated.slice(0,6).map((m,i)=>
-    '<div class="top-row st-hot" data-action="dashOpenDetail" data-id="'+esc(m.id)+'" tabindex="0" role="button" title="'+esc(m.t)+' · 打开放映卡">'+
-      '<span class="rank'+(i<3?' gold':'')+'">'+(i+1)+'</span>'+
-      '<div class="top-info"><div class="top-title">'+esc(m.t)+'</div><div class="top-meta">'+m.y+' · '+m.type+'</div></div>'+
-      '<span class="top-score">'+m.score.toFixed(1)+'</span></div>').join('')||'<p class="none">当前口径暂无评分记录。</p>';
+    '<div class="top-row st-hot rank-row" data-action="dashOpenDetail" data-id="'+esc(m.id)+'" tabindex="0" role="button" title="'+esc(m.t)+' · 打开放映卡">'+
+      '<span class="rank rank-num'+(i<3?' gold':'')+'">'+(i+1)+'</span>'+
+      '<div class="top-info rank-main"><div class="top-title rank-title">'+esc(m.t)+'</div><div class="top-meta rank-meta">'+m.y+' · '+m.type+'</div></div>'+
+      '<span class="top-score rank-score">'+m.score.toFixed(1)+'</span><span class="rank-arrow">›</span></div>').join('')||'<p class="none">当前口径暂无评分记录。</p>';
 }
 /* ---------- 票据（就地手风琴，同一时刻只开一张） ---------- */
 function dashTicketInfo(key,D){
@@ -9087,6 +9307,7 @@ function dashMount(D){
   const box=document.getElementById('stats');if(!box)return;
   box.innerHTML=dashSkeleton(D);
   renderDashTab(D);
+  renderScoreHist(D);
   renderDashTrend(D);renderDashHeat(D);renderDashTop(D);
   dashAnimate();
   if(!window.__dashResizeBound){
@@ -9126,37 +9347,6 @@ function dashCopySummary(){
   else setStatus(txt);
 }
 
-/* 第 4 张 KPI「年度峰值」数字滚动：程序生命周期内只播一次（首屏落定），
-   同页重绘 / 切口径 / Tab / 主题翻转都不重播；reduced-motion 或无 rAF 直接终值。 */
-let _stPeakPlayed=false;
-function stPlayPeak(){
-  if(_stPeakPlayed)return;
-  const card=document.querySelector('#stats .st-kpi.peak');
-  const el=card&&card.querySelector('.st-kpi-v[data-count]');
-  if(!card||!el)return;
-  _stPeakPlayed=true;
-  const target=Number(el.getAttribute('data-count'))||0;
-  const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish=()=>{el.textContent=String(target);card.classList.remove('rolling');card.classList.add('done');};
-  if(reduce||typeof requestAnimationFrame!=='function'){card.classList.add('done');return;}
-  el.textContent='0';card.classList.add('rolling');
-  const delay=120,dur=1200,t0=performance.now();
-  const ease=p=>1-Math.pow(1-p,3);
-  let raf=0;
-  const guard=setTimeout(finish,delay+dur+200); /* 兜底：RAF 被节流也强制落定 */
-  const frame=t=>{
-    const p=t<t0+delay?0:Math.min((t-t0-delay)/dur,1);
-    el.textContent=String(Math.round(target*ease(p)));
-    if(p<1)raf=requestAnimationFrame(frame);
-    else{clearTimeout(guard);finish();}
-  };
-  raf=requestAnimationFrame(frame);
-  document.addEventListener('visibilitychange',function h(){
-    if(document.hidden){clearTimeout(guard);cancelAnimationFrame(raf);finish();
-      document.removeEventListener('visibilitychange',h);}
-  });
-}
-
 const _onClick=onClick;
 onClick=function(e){
   /* 有 X 关闭按钮的遮罩：点遮罩不关闭（放映卡/预设/导入/工具面板等统一适用） */
@@ -9165,7 +9355,7 @@ onClick=function(e){
   if(e.target.classList&&e.target.classList.contains('mask')&&
      (state.toolsOpen||state.presetsOpen||state.dupsOpen||state.reviewOpen||state.calendarOpen||
       state.maintenanceOpen||state.diagOpen||state.checkOpen||state.infoOpen||state.exportPick||state.csvPreview||state.conflict||
-      (state.randomPick!==null&&state.randomPick!==undefined))){
+      state.paletteOpen||(state.randomPick!==null&&state.randomPick!==undefined))){
     e.preventDefault();closePanels();return;
   }
   return _onClick(e);
@@ -9213,7 +9403,7 @@ onDocKey=function(e){
   if(e.key==='Escape'&&(
       state.toolsOpen||state.presetsOpen||state.dupsOpen||state.reviewOpen||state.calendarOpen||
       state.maintenanceOpen||state.diagOpen||state.checkOpen||state.infoOpen||state.exportPick||state.csvPreview||state.conflict||
-      (state.randomPick!==null&&state.randomPick!==undefined))){
+      state.paletteOpen||(state.randomPick!==null&&state.randomPick!==undefined))){
     e.preventDefault();closePanels();return;
   }
   const typing=e.target&&(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable);
@@ -9282,6 +9472,10 @@ function statsFocusAnchor(anchor){
 const _doAction=doAction;
 const PANEL_ACTS=['tools','presets','dups','review','calendar','maintain','diag','check','about','settings','help','exportPick','csvImport','randomPick'];
 doAction=function(a,btn){
+  /* 配色浮层是顶栏轻量浮层：点其它动作即收起（配色自身的三个动作除外） */
+  if(state.paletteOpen&&a!=='paletteOpen'&&a!=='setPalette'&&a!=='paletteClose'){
+    state.paletteOpen=false;renderPalette();updateChrome();
+  }
   /* 从工具箱点进子项时打标记；子面板关闭据此回工具箱（统计页等同名入口 toolsOpen=false，不标记） */
   /* 面板之间互斥：任何入口只留一张新弹窗，否则焦点陷阱与快捷键会误判「还有弹窗」 */
   if(PANEL_ACTS.indexOf(a)>=0){
@@ -9323,6 +9517,9 @@ doAction=function(a,btn){
       return;
     }
     case 'tools': state.toolsOpen=true;renderModals();return;
+    case 'paletteOpen': state.paletteOpen=!state.paletteOpen;renderPalette();updateChrome();return;
+    case 'paletteClose': state.paletteOpen=false;renderPalette();updateChrome();return;
+    case 'setPalette': setPalette(btn.dataset.theme);return;
     case 'closeTools': closePanels();return;
     case 'presets': state.toolsOpen=false;state.presetsOpen=true;renderModals();return;
     case 'presetSave': {
@@ -9381,6 +9578,19 @@ doAction=function(a,btn){
     }
     case 'dashTab': {dashSetTab(btn.dataset.dim||'genre');return;}
     case 'dashTrend': {dashSetTrend(btn.dataset.view||'month');return;}
+    case 'dashFold': {
+      /* P1 渐进披露：就地切换，不重绘统计页（保滚动位置、不重放动画） */
+      const k=btn.dataset.key;
+      if(!k||!Object.prototype.hasOwnProperty.call(_dashFold,k))return;
+      _dashFold[k]=!_dashFold[k];
+      const sec=btn.closest('section'),body=sec&&sec.querySelector('.sec-body');
+      if(body)body.classList.toggle('folded',_dashFold[k]);
+      const txt=_dashFold[k]?'展开':'收起';
+      btn.setAttribute('aria-expanded',String(!_dashFold[k]));
+      btn.setAttribute('aria-label',txt+'本段详情');btn.title=txt+'本段详情';
+      btn.innerHTML=icon(_dashFold[k]?'plus':'chev');
+      return;
+    }
     case 'dashOpenDetail': {state.dashModal=null;openDetail(btn.dataset.id);return;}
     case 'dashTicket': {dashOpenTicket(btn);return;}
     case 'dashOpenTicket': {dashOpenTicket(btn);return;}
@@ -9466,6 +9676,24 @@ doAction=function(a,btn){
       scheduleSave();renderStats();return;
     }
     case 'exSave': saveExtra(btn.dataset.id);return;
+    case 'requireAlertClose': {
+      /* 关掉必填提醒后，把焦点/注意力导回缺失字段：片名输入框或类型按钮，并闪一次红框 */
+      const field=state.requireAlert&&state.requireAlert.field;
+      state.requireAlert=null;renderModals();
+      setTimeout(()=>{
+        if(field==='name'){
+          const el=document.querySelector('#modals [data-xf="name"]');
+          if(el){el.focus();el.select&&el.select();el.classList.add('need');setTimeout(()=>el.classList.remove('need'),1500);}
+        }else if(field==='cat'){
+          const pk=document.querySelector('#modals .card--detail .type-pick');
+          if(pk)pk.classList.add('need');
+          const b=document.querySelector('#modals .card--detail .type-pick .foot-btn');
+          if(b)b.focus();
+          if(pk)setTimeout(()=>pk.classList.remove('need'),1500);
+        }
+      },0);
+      return;
+    }
     case 'writerTemplate': {
       const ta=document.getElementById('wrArea');if(!ta)return;
       const t='【第一印象】\n\n【最记得的一场】\n\n【表演 / 影像 / 声音】\n\n【会不会重看】\n';

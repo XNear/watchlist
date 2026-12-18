@@ -2669,6 +2669,16 @@ html.dark #statsPage .st-card::before{content:none;}
      片名 serif 标题、序号 mono 编号、表头 mono 保持不动（非内容且 E2E 有断言）。 */
   .sheet-table tbody td .num{font-family:var(--sans);}
   .sheet-table tbody td.c-prose{font-family:var(--sans);}
+  /* 表格封口：首列（普通模式 c-idx / 批量模式 c-sel）补左缘竖线，与其余列的右缘线闭合。
+     必须把原右缘线一起写进 box-shadow，否则会覆盖掉；表头再叠加底部横线。
+     限桌面宽度——窄屏(max-width:980px)有 .c-idx 去竖线规则，不与其冲突。 */
+  @media(min-width:981px){
+    .sheet-table thead th:first-child,
+    .sheet-table tbody td:first-child{box-shadow:inset 1px 0 0 var(--rule-soft),inset -1px 0 0 var(--rule-soft);}
+    .sheet-table thead th:first-child{
+      box-shadow:inset 1px 0 0 var(--rule-soft),inset -1px 0 0 var(--rule-soft),inset 0 -1px 0 var(--rule);
+    }
+  }
   /* 观后感：左对齐、两行截断，不再居中漂浮 */
   .sheet-table td.c-prose{text-align:left;}
   .sheet-table td.c-prose .clamp.c2{

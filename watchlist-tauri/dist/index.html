@@ -2968,7 +2968,9 @@ function genId(){
   return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
 }
 function stripBOM(s){return s && s.charCodeAt(0)===0xFEFF ? s.slice(1) : s;}
-function fmtNum(n){const v=Number(n);return isNaN(v)?'':String(Math.round(v*10)/10);}
+/* 评分统一 1 位小数（8 → 8.0）：表格/放映卡/导出/年度长图/写作面板同格式。
+   空值仍返回空串；0 显示 0.0 但各调用点已用真值判断（it.recommend?…:''），不误显。 */
+function fmtNum(n){const v=Number(n);return isNaN(v)?'':v.toFixed(1);}
 // 安全读写 localStorage：任何环境（含 file:// 被禁、隐私模式）下都不抛错
 const LS={
   get(k){try{return localStorage.getItem(k);}catch(e){return null;}},
@@ -9064,7 +9066,8 @@ function buildHeat(list,anchorDate){
 
 /* ---------- HTML 骨架（设计稿 1:1，页头精简、口径控件仍由产品标题行承担） ---------- */
 function dashSkeleton(D){
-  const f=n=>fmtNum(n);
+  /* 千分位：与动画收尾（9379 行 toLocaleString）同格式，reduce-motion 下静态值也一致。 */
+  const f=n=>Number(n).toLocaleString('en-US');
   const concl = D.N
     ? '共记录 <b>'+D.N+'</b> 部、均分 <b>'+(D.avg?D.avg.toFixed(1):'—')+'</b>'+
       (D.genres.length?'，最偏爱<b>'+esc(D.genres[0].name)+'</b>':'')+
@@ -9177,7 +9180,7 @@ function dashTabHTML(kind,D){
   }
   if(kind==='runtime'){
     return '<div class="fact-row">'+
-      '<div class="fact"><div class="l">累计片长</div><div class="v">'+fmtNum(D.totalMinutes)+'<small>分钟</small></div></div>'+
+      '<div class="fact"><div class="l">累计片长</div><div class="v">'+Number(D.totalMinutes).toLocaleString('en-US')+'<small>分钟</small></div></div>'+
       '<div class="fact"><div class="l">折算小时</div><div class="v">'+D.totalHours+'<small>小时</small></div></div>'+
       '<div class="fact"><div class="l">电影平均片长（估算）</div><div class="v">'+D.avgMovie+'<small>分钟</small></div></div>'+
       '</div><div class="note" style="margin-top:12px">仅计写明片长的条目；平均值＝累计片长 ÷ 电影部数，为展示用估算口径。</div>';

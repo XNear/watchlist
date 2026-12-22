@@ -721,6 +721,17 @@ setTimeout(async function(){
         renderModals();
       }
     }
+    /* ---- 关于面板：检查更新入口与真实链接 ---- */
+    {
+      state.toolsOpen=false;state.infoOpen=true;state.infoTab='about';renderModals();
+      const cu=q('[data-action="checkUpdate"]');
+      ok('关于面板有检查更新按钮',!!cu&&cu.textContent.trim()==='检查更新');
+      const urls=qa('[data-action="openUrl"]').map(b=>b.dataset.url);
+      ok('项目主页/反馈为真实链接',urls.indexOf('https://xnear.github.io/watchlist/')>=0&&
+        urls.indexOf('https://github.com/XNear/watchlist/issues')>=0);
+      ok('关于面板已无待配置占位',q('.mask .card--plain .im-body').textContent.indexOf('待配置')<0);
+      state.infoOpen=false;renderModals();
+    }
     /* ---- 文本字段长度上限 ---- */
     const longItem=normalizeItem({id:'len-1',name:'N'.repeat(500),director:'D'.repeat(500),
       cast:'C'.repeat(1000),review:'R'.repeat(30000),comment:'M'.repeat(20000),synopsis:'S'.repeat(30000)});

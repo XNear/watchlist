@@ -2645,8 +2645,8 @@ html.dark #statsPage .st-card::before{content:none;}
   .sheet-table tbody tr:hover td.c-cover,
   .sheet-table tbody tr:hover td.c-name{background:var(--accent-soft);}
   /* 题材：与导演/主演同款纯文字两行截断（.clamp.c2），长标签可折行不越列 */
-  /* 评分：蜡笔圈 → 三档徽章。高分用主题浅底+主色字（非警示红），
-     中分中性、低分弱化；数字仍是 .num 13px。 */
+  /* 评分：蜡笔圈 → 徽章。仅 ≥8.5 高分给主题浅底+主题色框+主色字（非警示红），
+     其余一律纯文字（无底无框；中分常规字色、低分弱化）；数字仍是 .num 13px。 */
   .sheet-table .num.score-badge{
     display:inline-flex;align-items:center;justify-content:center;
     min-width:min(38px,100%);max-width:100%;box-sizing:border-box;height:22px;padding:0 7px;
@@ -2659,7 +2659,7 @@ html.dark #statsPage .st-card::before{content:none;}
   }
   html.dark .sheet-table .num.score-hi{color:var(--accent);}
   .sheet-table .num.score-mid{
-    background:var(--panel-2);border-color:var(--line);color:var(--ink);
+    background:transparent;border-color:transparent;color:var(--ink);
   }
   .sheet-table .num.score-lo{
     background:transparent;border-color:transparent;color:var(--ink-3);
@@ -3618,7 +3618,9 @@ function renderSidebar(){
 }
 /* ---------- 单元格 ---------- */
 function cellDisplay(field,item){
-  const one=t=>t?'<span class="clamp c2">'+hl(t)+'</span>':'<span class="ph">—</span>';
+  /* 截断列补全量文本：hover 可见全文，读屏亦可读（Essential Text Truncation）。
+     title 用原始纯文本 esc，避免 hl() 插入的 <mark> 破坏属性。 */
+  const one=t=>t?'<span class="clamp c2" title="'+esc(t)+'">'+hl(t)+'</span>':'<span class="ph">—</span>';
   switch(field){
     case 'cover': return item.cover
       ? '<img class="cover" src="'+esc(item.cover)+'" alt=""/>'
@@ -8126,6 +8128,15 @@ function discoverAdd(i){
 }
 /* ---------- 关于 / 设置 / 使用帮助：工具箱三个子视图，共用一个状态位 ---------- */
 const APP_VERSION='V2.1.0';
+/* 用系统默认浏览器打开外链：桌面版走 Rust open_url，开发预览降级 window.open */
+function openUrl(url){
+  if(!/^https?:\/\//i.test(url||''))return;
+  if(window.__TAURI__&&window.__TAURI__.core){
+    window.__TAURI__.core.invoke('open_url',{url}).catch(()=>{try{window.open(url,'_blank','noopener');}catch(e){}});
+  }else{
+    try{window.open(url,'_blank','noopener');}catch(e){}
+  }
+}
 function infoHtml(){
   let title='关于',body='';
   if(state.infoTab==='settings'){
@@ -8149,13 +8160,17 @@ function infoHtml(){
       .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('');
   }else{
     body='<p class="x-note">一款本地优先、免安装的桌面观影记录工具。电影 / 剧集 / 综艺分卷记录，评分短评、统计看板与随机选片都在本机完成。</p>'+
-      [['软件版本',APP_VERSION],['数据版本','v'+SCHEMA_VERSION],
+      '<div class="x-row"><div><b>软件版本</b><small>'+esc(APP_VERSION)+'</small></div>'+
+        '<span class="x-row-acts">'+btn('checkUpdate','检查更新','tiny primary')+'</span></div>'+
+      [['数据版本','v'+SCHEMA_VERSION],
        ['数据位置','本文件夹 · 观影清单.json / covers/ / backups/'],
        ['密钥位置','settings.json（与清单分离，备份与导出都不含）'],
-       ['主题','顶栏「主题」切 6 套主题配色，「暗房 / 灯箱」切昼夜，均记在本机'],
-       ['项目主页','待配置（主页地址确定后补上）'],
-       ['问题与反馈','待配置（反馈入口确定后补上）']]
-      .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('');
+       ['主题','顶栏「主题」切 6 套主题配色，「暗房 / 灯箱」切昼夜，均记在本机']]
+      .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('')+
+      '<div class="x-row"><div><b>项目主页</b><small>xnear.github.io/watchlist</small></div>'+
+        '<span class="x-row-acts">'+btn('openUrl','打开','tiny','data-url="https://xnear.github.io/watchlist/"')+'</span></div>'+
+      '<div class="x-row"><div><b>问题与反馈</b><small>github.com/XNear/watchlist/issues</small></div>'+
+        '<span class="x-row-acts">'+btn('openUrl','反馈','tiny','data-url="https://github.com/XNear/watchlist/issues"')+'</span></div>';
   }
   /* 设置面板自带「保存并返回」，不再叠一个底部按钮 */
   return panel(title,body,state.infoTab==='settings'?'':btn('infoBack','返回工具箱'));
@@ -9633,6 +9648,8 @@ doAction=function(a,btn){
     case 'about': case 'settings': case 'help':
       state.toolsOpen=false;state.infoOpen=true;state.infoTab=a;renderModals();return;
     case 'infoBack': case 'infoDone': backToTools();return;
+    case 'checkUpdate': openUrl('https://github.com/XNear/watchlist/releases'); return;
+    case 'openUrl': openUrl(btn&&btn.dataset&&btn.dataset.url); return;
     case 'checkExport': exportCheckReport();return;
     case 'checkGoMaintain': state.checkOpen=false;state.maintenanceOpen=true;
       state.orphanNames=null;state.orphanArmed=false;renderModals();scanOrphans();return;

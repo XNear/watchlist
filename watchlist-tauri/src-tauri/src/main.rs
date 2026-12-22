@@ -770,6 +770,32 @@ fn reveal_main_window(app: &tauri::AppHandle) {
 #[tauri::command]
 fn show_main_window(app: tauri::AppHandle) { reveal_main_window(&app); }
 
+/// 用系统默认浏览器打开外部链接（检查更新 / 项目主页 / 反馈入口）。
+/// 不引入 shell 插件，直接调 shell32!ShellExecuteW；仅放行 http(s)，拒绝其它协议。
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("仅支持 http(s) 链接".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "shell32")]
+        extern "system" {
+            fn ShellExecuteW(hwnd: *mut std::ffi::c_void, op: *const u16, file: *const u16,
+                             params: *const u16, dir: *const u16, show: i32) -> *mut std::ffi::c_void;
+        }
+        let wide = |s: &str| std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let op = wide("open");
+        let file = wide(&url);
+        let r = unsafe { ShellExecuteW(std::ptr::null_mut(), op.as_ptr(), file.as_ptr(),
+                                       std::ptr::null(), std::ptr::null(), 5) };
+        if r as isize > 32 { Ok(()) } else { Err("打开浏览器失败".into()) }
+    }
+    #[cfg(not(windows))]
+    { Err("仅 Windows 支持".into()) }
+}
+
 // ============================================================
 // R12 单实例：系统命名互斥体 + 进程 PID 文件，不引入新依赖。
 //
@@ -1107,7 +1133,8 @@ fn main() {
             orphan_covers,
             delete_covers,
             remember_window,
-            show_main_window
+            show_main_window,
+            open_url
         ])
         .setup(|app| {
             log_startup("setup 开始：恢复窗口位置");

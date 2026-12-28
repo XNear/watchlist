@@ -3747,9 +3747,9 @@ function renderTable(){
     html+='<td class="c-idx">'+(idx+1)+'</td>';
     cols.forEach(c=>{
       const more=(c[0]==='review'&&it.review)?' hasmore':'';
-      /* 全卷搜索命中别的卷时，片名前挂一个卷号角标，避免看不出这条属于哪卷 */
+      /* 全卷视图下每条片名前都挂卷号角标（含当前卷），避免三卷混展时看不出归属 */
       let body=cellDisplay(c[0],it);
-      if(c[0]==='name'&&state.searchAll&&itemCat(it)!==state.category){
+      if(c[0]==='name'&&state.searchAll){
         body='<span class="cat-mark" title="来自'+catNameOf(itemCat(it))+'卷">'+rollNo(itemCat(it))+'</span>'+body;
       }
       html+='<td class="'+c[2]+more+'" data-field="'+c[0]+'" data-id="'+esc(it.id)+'">'+body+'</td>';
@@ -3798,7 +3798,7 @@ function posterHtml(){
         '<div class="p-poster">'+poster+
           (state.selMode?'<span class="p-check'+(selOn?' on':'')+'">'+icon('check')+'</span>':'')+
           '<span class="p-badge '+stClass[st]+'">'+STATUS_ZH[st]+'</span></div>'+
-        '<div class="p-title">'+(state.searchAll&&itemCat(it)!==state.category?'<span class="cat-mark" title="来自'+catNameOf(itemCat(it))+'卷">'+rollNo(itemCat(it))+'</span>':'')+esc(it.name||'未命名')+'</div>'+
+        '<div class="p-title">'+(state.searchAll?'<span class="cat-mark" title="来自'+catNameOf(itemCat(it))+'卷">'+rollNo(itemCat(it))+'</span>':'')+esc(it.name||'未命名')+'</div>'+
         '<div class="p-foot">'+rate+'</div>'+
       '</div>';
   });

@@ -301,6 +301,7 @@ html.frameless.rs-max .rs{display:none;}
 .edge-sep{width:1px;height:9px;background:currentColor;opacity:.34;margin:0 11px;flex:none;}
 .edge-roll{color:var(--base-mark);}
 .edge-alert{color:var(--base-mark);letter-spacing:.04em;}
+.edge-err{color:var(--danger);letter-spacing:.04em;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;}
 .edge-undo{
   border:1px solid var(--base-mark-line);background:transparent;color:var(--base-mark);
   font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
@@ -3168,12 +3169,15 @@ function loadColWidths(){
   Object.keys(OLD).forEach(k=>{if(d[k]===OLD[k])d[k]=COL_DEFAULT[k];});
   return d;
 }
+/* 排序选择持久化到本机（watchlist-sort）：重启后保持上次的排序维度与方向 */
+const _sortSaved=(function(){try{const v=JSON.parse(LS.get('watchlist-sort')||'{}')||{};
+  return {by:['time','score','name'].indexOf(v.by)>=0?v.by:'time',dir:v.dir==='asc'?'asc':'desc'};}catch(e){return {by:'time',dir:'desc'};}})();
 const state={
   db:null, category:'movie', isDark:LS.get('watchlist-theme')==='dark',
   paletteOpen:false, palette:(function(){var p=LS.get('watchlist-palette');return /^t[1-6]$/.test(p||'')?p:'t6';})(),
   colWidths:loadColWidths(),
   filter:{minScore:0,region:[],tags:[],yearStart:'',yearEnd:'',status:''},
-  search:'', searchAll:true, sortBy:'time', sortDir:'desc', yearPop:false, yearMode:(LS.get('watchlist-yearmode')==='watch'?'watch':'release'), view:(function(){const v=LS.get('watchlist-view');return v==='table'?'table':'poster';})(), fsSupported:false, fileHandle:null, pendingHandle:null, fileName:null,
+  search:'', searchAll:true, sortBy:_sortSaved.by, sortDir:_sortSaved.dir, yearPop:false, yearMode:(LS.get('watchlist-yearmode')==='watch'?'watch':'release'), view:(function(){const v=LS.get('watchlist-view');return v==='table'?'table':'poster';})(), fsSupported:false, fileHandle:null, pendingHandle:null, fileName:null,
   detailItem:null, detailDraft:false, draftCat:'', tagOpen:false, importOpen:false, statusMsg:'', moveOpen:false, statusUndo:null, confirmDel:null, confirmName:null, dupReturn:null,
   /* 必填项强提醒：保存时片名/类型缺失，用 confirm 风格弹窗明确拦截（field:'name'|'cat'） */
   requireAlert:null,
@@ -3192,6 +3196,8 @@ const state={
   coverStat:null, migrating:false, exporting:false, lastSnap:0, snapFail:false, touched:false,
   /* 启动读取清单失败：置 true 后禁止一切写盘，避免空库覆盖原文件 */
   loadFailed:false,
+  /* 最近一次保存失败的原始错误：常驻到底部状态条，直到某次保存成功才清除 */
+  saveError:'',
   /* 筛选分组折叠：只开「我的评分」，其余收起，侧栏一下子少掉十来个控件 */
   fold:(function(){var d={score:false,year:true,region:true,tags:true};
     try{var v=JSON.parse(LS.get('watchlist-fold')||'{}');
@@ -3959,10 +3965,11 @@ function paintEdge(){
   if(window.__TAURI__ && window.__TAURI__.core)mode='本地清单文件 · 自动保存';
   else mode='预览环境 · 改动未保存';
   const shown=state.db?filteredList().length:0;
+  const err=state.saveError?'<span class="edge-sep"></span><span class="edge-err" title="'+esc(state.saveError)+'">保存失败：'+esc(state.saveError)+'</span>':'';
   el.innerHTML=
     '<span class="edge-roll">'+(state.searchAll?'三卷　全卷搜索':'卷 '+rollNo()+'　'+catName())+'</span>'+
     '<span class="edge-sep"></span><span>'+shown+' 帧</span>'+
-    '<span class="edge-sep"></span><span>'+esc(mode)+'</span>';
+    '<span class="edge-sep"></span><span>'+esc(mode)+'</span>'+err;
 }
 function updateStatusBar(){ paintEdge(); }
 /* 状态条：带撤销时多给一个按钮，超时一并收回 */
@@ -5617,9 +5624,14 @@ function renderModals(){
     if(c.mode==='clearAll'){
       kicker='清空确认'; title='全卷 · 共 '+c.count+' 条';
       desc='将清空<b>电影 / 剧集 / 综艺三卷全部</b> <b>'+c.count+'</b> 条记录。删除后可在顶栏「回收站」恢复，或按 Ctrl+Z / 点底部「撤销」。';
+      if(c.visible!=null&&c.visible<c.count)desc+='<br><br>当前筛选下只显示其中 <b>'+c.visible+'</b> 条；清空会移除三卷全部 <b>'+c.count+'</b> 条，不受筛选影响。';
     }else if(c.mode==='clear'){
       kicker='清空确认'; title=esc(CAT_ZH[c.cat]+'卷');
       desc='将清空「<b>'+esc(CAT_ZH[c.cat])+'</b>」卷全部 <b>'+c.count+'</b> 条记录。删除后可在顶栏「回收站」恢复，或按 Ctrl+Z / 点底部「撤销」。';
+      if(c.visible!=null&&c.visible<c.count)desc+='<br><br>当前筛选下只显示其中 <b>'+c.visible+'</b> 条；清空会移除本卷全部 <b>'+c.count+'</b> 条，不受筛选影响。';
+    }else if(c.mode==='presetTag'){
+      kicker='删除预设标签'; title=esc(c.tag);
+      desc='将把「<b>'+esc(c.tag)+'</b>」从预设标签里删掉；已有条目上已填的标签不受影响。可 Ctrl+Z 撤销。';
     }else if(c.mode==='batch'){
       kicker='批量删除'; title=c.count+' 项';
       desc='将把选中的 <b>'+c.count+'</b> 条记录移到回收站，封面、评分、观后感一并保留。可随时在顶栏「回收站」恢复，或按 Ctrl+Z / 点底部「撤销」。';
@@ -5634,7 +5646,7 @@ function renderModals(){
       '<hr class="confirm-rule"/>'+
       '<div class="confirm-acts">'+
         '<button class="confirm-cancel" data-action="delCancel" type="button">取消</button>'+
-        '<button class="confirm-del confirm-destructive" data-action="delConfirm" type="button">删除</button>'+
+        '<button class="confirm-del'+(c.mode==='presetTag'?'':' confirm-destructive')+'" data-action="delConfirm" type="button">删除</button>'+
       '</div>'+
     '</article></div>';
   }
@@ -5823,7 +5835,7 @@ function onChange(e){
     renderTable();renderStats();paintEdge();return;
   }
   const sb=e.target.closest('[data-action="sortBy"]'); if(sb){
-    state.sortBy=sb.value;
+    state.sortBy=sb.value;persistSort();
     renderTable();renderStats();paintEdge();return;
   }
   const ys=e.target.closest('[data-action="yearSel"]'); if(ys){
@@ -5945,7 +5957,7 @@ function doAction(a,btn){
       break;
     }
     case 'setStatus': setItemStatus(btn.dataset.id,btn.dataset.value); break;
-    case 'sortDir': state.sortDir=state.sortDir==='desc'?'asc':'desc'; paintSort(); renderTable();renderStats();paintEdge(); break;
+    case 'sortDir': state.sortDir=state.sortDir==='desc'?'asc':'desc'; persistSort(); paintSort(); renderTable();renderStats();paintEdge(); break;
     case 'clearSearch': clearSearchBox(); break;
     case 'toggleScope': {
       state.searchAll=!state.searchAll;
@@ -6308,12 +6320,12 @@ function openClearConfirm(){
     keys.forEach(k=>(state.db[k]||[]).forEach(it=>items.push({key:k,item:it})));
     const n=items.length;
     if(!n){setStatus('三卷都是空的，没有可清空的条目');return;}
-    state.confirmDel={mode:'clearAll',count:n,items};
+    state.confirmDel={mode:'clearAll',count:n,items,visible:filteredList().length};
   }else{
     const key=currentListKey();
     const n=state.db[key].length;
     if(!n){setStatus('本卷已经是空的');return;}
-    state.confirmDel={mode:'clear',key,cat:state.category,count:n,snapshot:state.db[key].slice()};
+    state.confirmDel={mode:'clear',key,cat:state.category,count:n,snapshot:state.db[key].slice(),visible:filteredList().length};
   }
   renderModals();
 }
@@ -6353,6 +6365,11 @@ function runConfirm(){
       state.db[key]=[];
     });
     msg='已把「'+CAT_ZH[c.cat]+'」卷 '+c.count+' 条移到回收站';
+  }else if(c.mode==='presetTag'){
+    cmd=cmdRun('删预设标签「'+c.tag+'」',()=>{
+      state.db.presetTags=(state.db.presetTags||[]).filter(x=>x!==c.tag);
+    });
+    msg='已删除预设标签「'+c.tag+'」';
   }else{
     const key=c.key;
     cmd=cmdRun('删除「'+(c.name||'未命名')+'」',()=>{
@@ -6363,6 +6380,7 @@ function runConfirm(){
   }
   scheduleSave();renderSidebar();renderTable();renderStats();paintEdge();renderSelBar();updateChrome();
   setStatusUndo(msg,cmd?()=>undoTo(cmd):null);
+  if(c.mode==='presetTag')renderModals();   /* 标签管理弹窗仍开着：重绘去掉刚删的标签 */
 }
 /* 把某条记录整体搬到另一个分类：封面、评分、观后感等所有字段随条目走。
    搬完留在原卷并关掉卡片——连续整理错分类时不用来回切，状态条给一次撤销。 */
@@ -6410,8 +6428,11 @@ function addPresetTag(){
   const ni=document.getElementById('tagInput');if(ni)ni.focus();
 }
 function removePresetTag(tag){
-  if(!confirm('把「'+tag+'」从预设里删掉？已有条目上的标签不动。'))return;
-  cmdRun('删预设标签',()=>{state.db.presetTags=state.db.presetTags.filter(x=>x!==tag);});scheduleSave();renderModals();
+  if(!tag)return;
+  /* 与全站一致的自定义确认弹窗（不再用浏览器原生 confirm）；确认后走撤销栈，可 Ctrl+Z */
+  state.tagOpen=true;
+  state.confirmDel={mode:'presetTag',tag:tag};
+  renderModals();
 }
 function toggleTheme(){
   state.isDark=!state.isDark;
@@ -7318,6 +7339,7 @@ async function exportXlsx(){
 }
 
 /* ---------- 启动 ---------- */
+function persistSort(){try{LS.set('watchlist-sort',JSON.stringify({by:state.sortBy,dir:state.sortDir}));}catch(e){}}
 function paintSort(){
   const sel=document.getElementById('sortBy'), dir=document.getElementById('sortDir');
   if(sel && sel.value!==state.sortBy) sel.value=state.sortBy;
@@ -7525,10 +7547,18 @@ function logEvt(kind,msg){
 }
 const _setStatusUndo=setStatusUndo;
 setStatusUndo=function(msg,fn){logEvt('状态',msg);return _setStatusUndo(msg,fn);};
-window.addEventListener('error',function(e){logEvt('脚本错误',(e&&e.message)||'unknown');});
-window.addEventListener('unhandledrejection',function(e){
-  const r=e&&e.reason;logEvt('未处理的异步错误',(r&&(r.message||r))||'unknown');
-});
+let _runErrShown=false;
+function noteRunError(kind,e){
+  const r=e&&e.reason;
+  const msg=kind==='unhandledrejection'?((r&&(r.message||r))||'unknown'):((e&&e.message)||'unknown');
+  logEvt(kind==='unhandledrejection'?'未处理的异步错误':'脚本错误',msg);
+  if(!_runErrShown){
+    _runErrShown=true;
+    setStatus('程序运行出错，已记入「工具 → 诊断信息」');
+  }
+}
+window.addEventListener('error',function(e){noteRunError('error',e);});
+window.addEventListener('unhandledrejection',function(e){noteRunError('unhandledrejection',e);});
 function diagText(){
   const L=state.logs;
   return [
@@ -7555,6 +7585,7 @@ async function persistNow(content,force){
       content:content, expectedStamp:stamp, expected_stamp:stamp
     });
     state.dataStamp=String(r||'');
+    if(state.saveError){state.saveError='';paintEdge();}
     return {ok:true};
   }catch(e){
     const msg=String((e&&(e.message||e))||e||'');
@@ -7565,6 +7596,7 @@ async function persistNow(content,force){
       logEvt('同步冲突','检测到外部改动');
       return {ok:false,conflict:true};
     }
+    state.saveError=msg;   /* 常驻状态条：不随 6 秒提示消失，保存成功后自动清除 */
     setStatus('保存失败：'+msg);
     logEvt('保存失败',msg);
     return {ok:false};
@@ -7707,7 +7739,7 @@ function applyFilterPreset(id){
   state.search=s.search||'';state.searchAll=!!s.searchAll;
   state.yearMode=s.yearMode||'release';state.view=s.view||'table';
   state.sortBy=s.sortBy||'time';state.sortDir=s.sortDir||'desc';
-  LS.set('watchlist-yearmode',state.yearMode);LS.set('watchlist-view',state.view);
+  LS.set('watchlist-yearmode',state.yearMode);LS.set('watchlist-view',state.view);persistSort();
   const si=document.getElementById('searchInput');if(si)si.value=state.search;
   syncScopeBtn();
   state.presetsOpen=false;renderAll();setStatus('已套用筛选预设「'+p.name+'」');
@@ -8210,6 +8242,12 @@ function infoHtml(){
       [['/','搜片'],['N','新增一条'],['J / K','上一条 / 下一条'],['0–9','给选中行快速评分（0 = 10 分）'],['Enter','打开放映卡'],
        ['Ctrl + S','立即写入清单文件'],['Ctrl + Z','撤销上一步'],['Ctrl + Shift + Z','重做'],
        ['Esc','关闭当前弹窗；无弹窗时清空搜索']]
+      .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('')+
+      '<p class="x-note" style="margin-top:18px">搜索语法（写在搜索框里，空格分隔 = 同时满足）</p>'+
+      [['y:2012 或 y:2010-2020','按年份（跟随年份筛选的上映 / 观看口径）'],
+       ['st:想看 / 在看 / 看过 / 弃剧','按状态'],
+       ['sc:>8 · sc:<6.5 · sc:8.5','按我的评分'],
+       ['d:诺兰 · a:主演名 · t:科幻 · r:日本','按导演 / 主演 / 题材 / 地区']]
       .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('')+
       '<p class="x-note" style="margin-top:18px">常见问题</p>'+
       [['数据在哪？','全部在本文件夹：观影清单.json（条目）、covers/（封面）、backups/（历史版本）。整个文件夹拷走就能用。'],

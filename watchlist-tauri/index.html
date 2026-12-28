@@ -375,6 +375,15 @@ html.frameless.rs-max .rs{display:none;}
 .guide-bar .btn:hover{color:var(--mark);border-color:var(--mark);}
 .guide-bar .guide-x{margin-left:6px;}
 
+/* ---------- 启动读取失败横幅：禁止写盘期间常驻，恢复前不可关闭 ---------- */
+.load-fail{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;
+  margin-top:12px;padding:11px 14px;border:1px solid var(--danger);border-left:3px solid var(--danger);
+  border-radius:8px;background:var(--sheet);box-shadow:var(--shadow-sm);
+  font-size:12px;line-height:1.6;color:var(--ink-2);}
+.load-fail b{color:var(--danger);font-weight:600;white-space:nowrap;}
+.load-fail .lf-msg{flex:1 1 260px;min-width:0;word-break:break-all;}
+.load-fail .lf-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;}
+
 /* ---------- 搜索 ---------- */
 .search{
   display:flex;align-items:center;gap:9px;margin-top:14px;
@@ -3181,6 +3190,8 @@ const state={
   paste:{open:false,id:null,text:'',pv:null,overwrite:false,adopt:{},busy:false},
   backupOpen:false, backups:[], backupBusy:false, backupArmed:'', armTimer:null,
   coverStat:null, migrating:false, exporting:false, lastSnap:0, snapFail:false, touched:false,
+  /* 启动读取清单失败：置 true 后禁止一切写盘，避免空库覆盖原文件 */
+  loadFailed:false,
   /* 筛选分组折叠：只开「我的评分」，其余收起，侧栏一下子少掉十来个控件 */
   fold:(function(){var d={score:false,year:true,region:true,tags:true};
     try{var v=JSON.parse(LS.get('watchlist-fold')||'{}');
@@ -3314,7 +3325,9 @@ function filteredList(){
 /* ---------- 年份区间筛选（上映/观看年份，放在排序行，点开即下拉年份表） ---------- */
 /* 可选年份来自当前卷真实数据的对应列（上映=releaseDate / 观看=watchDate），降序排列 */
 function yearBounds(){
-  const ys=currentList().map(i=>yearOf(i)).filter(y=>y>0);
+  /* 年份候选与侧栏候选同口径：全卷视图取三卷，否则取当前卷 */
+  const src=(state.searchAll&&state.db)?allItems():currentList();
+  const ys=src.map(i=>yearOf(i)).filter(y=>y>0);
   if(!ys.length)return {min:0,max:0,list:[]};
   const min=Math.min(...ys), max=Math.max(...ys), list=[];
   for(let y=max;y>=min;y--)list.push(y);
@@ -3338,8 +3351,16 @@ function yearQuick(b){
 }
 function yearInnerHtml(){
   const b=yearBounds();
-  const opts=sel=>'<option value="">不限</option>'+b.list.map(y=>
-    '<option value="'+y+'"'+(String(sel)===String(y)?' selected':'')+'>'+y+'</option>').join('');
+  /* 已选年份可能不在当前候选范围（切卷残留）：并入候选项，保证下拉可见、可改回 */
+  const opts=sel=>{
+    const set=b.list.map(String);
+    [state.filter.yearStart,state.filter.yearEnd].forEach(v=>{
+      const s=String(v||''); if(s&&set.indexOf(s)<0)set.push(s);
+    });
+    set.sort((x,y)=>Number(y)-Number(x));
+    return '<option value="">不限</option>'+set.map(y=>
+      '<option value="'+y+'"'+(String(sel)===y?' selected':'')+'>'+y+'</option>').join('');
+  };
   let h='<button class="s-year'+(yearActive()?' on':'')+'" data-action="yearPop" '+
     'aria-expanded="'+(state.yearPop?'true':'false')+'" title="按'+(state.yearMode==='watch'?'观看':'上映')+'年份筛选">'+
     icon('calendar')+'<span>'+esc(yearLabel())+'</span><i class="s-year-c">▾</i></button>';
@@ -3552,16 +3573,23 @@ function renderSidebar(){
   /* 地区 / 题材：常驻胶囊。点选即筛、再点取消、可多选(OR)；选中数显示在标题右侧 */
   const CHIP_CAP=10;   /* 展开时最多先露 10 个，剩余用“+N”展开，避免撑出滚动条 */
   const chips=(arr,type)=>{
-    if(!arr.length)return '<p class="none">无</p>';
+    const sel=state.filter[type]||[];
+    if(!arr.length&&!sel.length)return '<p class="none">无</p>';
+    /* 已选项若不在当前候选里（切卷残留）：置顶补显并保持 on，点一下即可取消；
+       否则条件仍在生效，侧栏却找不到可点掉的入口 */
+    const view=arr.slice();
+    sel.forEach(v=>{if(view.indexOf(v)<0)view.unshift(v);});
     const open=chipAll[type];
-    const shown=open?arr:arr.slice(0,CHIP_CAP);
+    const must=view.filter(v=>sel.indexOf(v)>=0);
+    const rest=view.filter(v=>sel.indexOf(v)<0);
+    const shown=open?view:must.concat(rest.slice(0,Math.max(0,CHIP_CAP-must.length)));
     let h=shown.map(v=>
-      '<button type="button" class="chip'+(state.filter[type].includes(v)?' on':'')+'" '+
-      'data-filter-chip="'+type+'" data-value="'+esc(v)+'" aria-pressed="'+(state.filter[type].includes(v)?'true':'false')+'">'+esc(v)+'</button>'
+      '<button type="button" class="chip'+(sel.includes(v)?' on':'')+'" '+
+      'data-filter-chip="'+type+'" data-value="'+esc(v)+'" aria-pressed="'+(sel.includes(v)?'true':'false')+'">'+esc(v)+'</button>'
     ).join('');
-    if(arr.length>CHIP_CAP){
+    if(view.length>CHIP_CAP){
       h+='<button type="button" class="chip chip-more" data-action="more-chips" data-type="'+type+'">'+
-         (open?'收起':'+'+ (arr.length-CHIP_CAP))+'</button>';
+         (open?'收起':'+'+ (view.length-shown.length))+'</button>';
     }
     return h;
   };
@@ -6557,6 +6585,9 @@ async function restoreBackup(name){
   state.backupBusy=true; state.backupArmed=''; paintBackupList();
   try{
     const content=await window.__TAURI__.core.invoke('restore_backup',{name});
+    /* 备份已原子写回主文件：解除读取失败锁与提示条，恢复正常自动保存 */
+    state.loadFailed=false;
+    const lf=document.getElementById('loadFailBar');if(lf)lf.remove();
     state.dataStamp=String(await window.__TAURI__.core.invoke('data_stamp')||'');
     const day=(state.backups.find(b=>b[0]===name)||[])[2];
     const parsed=JSON.parse(stripBOM(content));
@@ -7378,8 +7409,23 @@ function bindChrome(){
   });
 }
 
+/* 启动读取失败时的常驻横幅：说明已暂停写盘，并给出「重试 / 从历史版本恢复」两个出口 */
+function showLoadFailBar(msg){
+  if(document.getElementById('loadFailBar'))return;
+  const bar='<div class="load-fail" id="loadFailBar" role="alert">'+
+    '<b>读取清单失败</b>'+
+    '<span class="lf-msg">'+esc(String(msg||'未知错误'))+' · 已暂停自动保存，原文件不会被覆盖。</span>'+
+    '<span class="lf-acts">'+
+      '<button type="button" class="btn tiny" data-action="loadRetry">重试读取</button>'+
+      '<button type="button" class="btn tiny primary" data-action="backups">从历史版本恢复</button>'+
+    '</span></div>';
+  const gb=document.getElementById('guideBar');
+  if(gb)gb.insertAdjacentHTML('beforebegin',bar);
+  else{const m=document.querySelector('.main');if(m)m.insertAdjacentHTML('afterbegin',bar);}
+}
 async function init(){
   state.db=normalizeDb(emptyDb());
+  let loaded=false;   /* 数据真正读入股才置 true：后续步骤出错不应锁写盘 */
   renderShell();bindChrome();renderAll();paintEdge();paintSort();
   // 桌面版：从 Tauri 后端读取本地清单；非桌面环境（纯浏览器预览）则用示例数据。
   try{
@@ -7401,12 +7447,14 @@ async function init(){
         }
         const needMigrate=Number(parsed.schemaVersion||1)<SCHEMA_VERSION;
         state.db=normalizeDb(parsed);
+        loaded=true;
         renderAll();paintEdge();
         if(needMigrate)scheduleSave();   // v1 旧数据：补上 schemaVersion 与空回收站并写回
         setStatus('已载入本地清单 · 改动自动保存到应用数据文件');
         // 老数据：把内嵌在 json 里的 base64 封面一次性搬到 covers/ 文件夹
         await migrateCovers();
       }else{
+        loaded=true;
         setStatus('首次启动，清单是空的 · 点「新增条目」开始记录');
         /* 首次导览：只在示例清单场景出现，关掉后写 LS 不再弹，不写 DB */
         if(LS.get('watchlist-guide-done')!=='1'){
@@ -7415,10 +7463,17 @@ async function init(){
         }
       }
     }else{
+      loaded=true;
       setStatus('当前为预览环境，改动不会保存；请用打包后的桌面应用打开');
     }
   }catch(e){
-    setStatus('启动加载失败，已用示例数据：'+((e&&e.message)||e));
+    if(loaded){
+      setStatus('启动时发生错误：'+((e&&e.message)||e));
+    }else{
+      state.loadFailed=true;
+      showLoadFailBar((e&&e.message)||e);
+      setStatus('启动加载失败：已暂停自动保存，原文件不会被覆盖 · 可重试读取或从历史版本恢复');
+    }
   }
   /* 首屏渲染完毕，通知 Rust 显示窗口（避免启动黑屏与放大过程；预览环境跳过） */
   if(window.__TAURI__&&window.__TAURI__.core){
@@ -7491,6 +7546,8 @@ function exportDiagnostics(){
 
 /* ---------- R20 保存 + 冲突检测 ---------- */
 async function persistNow(content,force){
+  /* 启动读取失败期间禁止写盘：否则空库或编辑后的数据会覆盖原文件 */
+  if(state.loadFailed)return {ok:false,blocked:true};
   if(!(window.__TAURI__&&window.__TAURI__.core)){return {ok:false};}
   try{
     const stamp=force?null:(state.dataStamp||null);
@@ -8150,12 +8207,13 @@ function infoHtml(){
   }else if(state.infoTab==='help'){
     title='使用帮助';
     body='<p class="x-note">快捷键（在主界面直接按）</p>'+
-      [['/','搜片'],['N','新增一条'],['J / K','上一条 / 下一条'],['Enter','打开放映卡'],
-       ['Ctrl + S','立即写入清单文件'],['Ctrl + Z','撤销上一步'],['Esc','关闭当前弹窗']]
+      [['/','搜片'],['N','新增一条'],['J / K','上一条 / 下一条'],['0–9','给选中行快速评分（0 = 10 分）'],['Enter','打开放映卡'],
+       ['Ctrl + S','立即写入清单文件'],['Ctrl + Z','撤销上一步'],['Ctrl + Shift + Z','重做'],
+       ['Esc','关闭当前弹窗；无弹窗时清空搜索']]
       .map(x=>'<div class="x-row"><div><b>'+esc(x[0])+'</b><small>'+esc(x[1])+'</small></div></div>').join('')+
       '<p class="x-note" style="margin-top:18px">常见问题</p>'+
       [['数据在哪？','全部在本文件夹：观影清单.json（条目）、covers/（封面）、backups/（历史版本）。整个文件夹拷走就能用。'],
-       ['会自动保存吗？','改动约 0.6 秒后自动写入；每次保存前自动留一份历史版本到 backups/（按天，留最近 3 天）。'],
+       ['会自动保存吗？','会，每次改动即时写入清单文件。历史版本每天最多留一份在 backups/，保留最近 3 天；删除、清空、导入、恢复前会额外强制留底。'],
        ['误删了怎么恢复？','工具箱 → 回收站可恢复；更早的版本用工具箱 → 历史版本一键还原。'],
        ['不联网能用吗？','能。密钥只是可选的网络查片；不配密钥时用查片录入 → 粘贴解析，完全离线。'],
        ['怎么换主题配色 / 灯箱暗房？','顶栏「主题」切 6 套主题配色，「暗房 / 灯箱」切昼夜，选择都记在本机。']]
@@ -9568,6 +9626,7 @@ doAction=function(a,btn){
     state.randomPick=null;state.csvPreview=null;state.conflict=null;
   }
   switch(a){
+    case 'loadRetry': location.reload(); return;
     case 'guideClose': {
       LS.set('watchlist-guide-done','1');
       const bar=document.getElementById('guideBar');

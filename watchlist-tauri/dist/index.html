@@ -3133,7 +3133,10 @@ function normalizeDb(d){
   const opt=(d.options&&typeof d.options==='object'&&!Array.isArray(d.options))?d.options:{};
   d.options={
     ratingParts:opt.ratingParts===true,
-    statsScope:(opt.statsScope==='all'?'all':'filtered')
+    /* 统计口径默认「全卷」：旧数据无 statsScopeExplicit 标记时一律按默认 all 处理；
+       用户在统计页手动点过「改看当前筛选」后置 explicit，之后保留其选择 */
+    statsScope:(opt.statsScopeExplicit===true&&opt.statsScope==='filtered'?'filtered':'all'),
+    statsScopeExplicit:opt.statsScopeExplicit===true
   };
   /* 回收站：软删除条目连原卷、原序号、删除时间与原因一起存。
      三卷数组里不再有它们，所以筛选/统计/导出/封面迁移都无需额外过滤。 */
@@ -8903,7 +8906,7 @@ function stYears(){
 }
 function stDataset(){
   const o=stOpts();
-  const scope=(state.db&&state.db.options&&state.db.options.statsScope)||'filtered';
+  const scope=(state.db&&state.db.options&&state.db.options.statsScope)||'all';
   const curKey=currentListKey();
   const keys=o.cat==='all'?IMPORT_KEYS.slice():o.cat==='current'?[curKey]
     :[{movie:'movieList',drama:'dramaList',variety:'varietyList'}[o.cat]||curKey];
@@ -9854,6 +9857,7 @@ doAction=function(a,btn){
     case 'statsScope': {
       cmdRun('切换统计口径',()=>{
         state.db.options.statsScope=state.db.options.statsScope==='all'?'filtered':'all';
+        state.db.options.statsScopeExplicit=true;
       });
       stOpts().drill=null;stOpts().drillAnchor='';stOpts().onlyIds=null;
       scheduleSave();renderStats();return;

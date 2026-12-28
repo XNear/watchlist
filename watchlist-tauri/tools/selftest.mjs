@@ -118,7 +118,7 @@ const original=normalizeDb({
     scores:{script:9,acting:8.5},episodeCur:5,channel:'影院'})],
   dramaList:[normalizeItem({id:'d1',name:'漫长的季节',recommend:9.8,tags:['悬疑'],duration:'12'})],
   varietyList:[],presetTags:['科幻','悬疑'],filterPresets:[{id:'p1',name:'A',snap:{}}],
-  options:{ratingParts:true,statsScope:'filtered'},
+  options:{ratingParts:true,statsScope:'filtered',statsScopeExplicit:true},
   trash:[{item:normalizeItem({id:'t1',name:'删掉的'}),key:'movieList',cat:'movie',idx:0,deletedAt:'2026-01-01',reason:'删除'}]
 });
 const wire=JSON.stringify(original,null,2);
@@ -135,6 +135,9 @@ eq('round-trip 回收站',parsed.trash[0].item.name,'删掉的');
 eq('round-trip 词库',parsed.presetTags.length,2);
 eq('round-trip 预设',parsed.filterPresets[0].name,'A');
 eq('round-trip 选项',parsed.options.statsScope,'filtered');
+eq('统计口径默认全卷',normalizeDb({}).options.statsScope,'all');
+eq('旧数据无显式标记迁移为全卷',normalizeDb({options:{statsScope:'filtered'}}).options.statsScope,'all');
+eq('显式切换后保留当前筛选',normalizeDb({options:{statsScope:'filtered',statsScopeExplicit:true}}).options.statsScope,'filtered');
 eq('round-trip 版本号',parsed.schemaVersion,3);
 ok('round-trip 字节级一致',JSON.stringify(parsed)===JSON.stringify(original));
 
